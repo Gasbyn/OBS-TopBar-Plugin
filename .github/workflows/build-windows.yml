@@ -69,7 +69,7 @@ jobs:
       - name: Build plugin
         run: cmake --build --preset windows-x64 --config RelWithDebInfo --parallel 2
 
-      - name: Stage and validate plugin
+      - name: Stage and validate OBS 33 plugin layout
         shell: pwsh
         run: |
           $stage = Join-Path $env:GITHUB_WORKSPACE "stage"
@@ -79,18 +79,30 @@ jobs:
           cmake --install "build_x64" --prefix $stage --config RelWithDebInfo
           if ($LASTEXITCODE -ne 0) { throw "CMake install failed." }
 
-          $pluginRoot = Join-Path $stage "gasbyn-obs-topbar"
-          $dll = Join-Path $pluginRoot "bin\64bit\gasbyn-obs-topbar.dll"
-          if (-not (Test-Path $dll)) {
+          # The OBS template currently stages DLLs in bin\64bit. Re-package to the
+          # OBS 33+ structure: plugin DLL directly beside the data directory.
+          $buildPluginRoot = Join-Path $stage "gasbyn-obs-topbar"
+          $buildDll = Join-Path $buildPluginRoot "bin\64bit\gasbyn-obs-topbar.dll"
+          $dataDir = Join-Path $buildPluginRoot "data"
+          if (-not (Test-Path $buildDll)) {
             Get-ChildItem $stage -Recurse | Format-Table FullName
-            throw "Plugin DLL was not found at expected path: $dll"
+            throw "Plugin DLL was not found at expected build path: $buildDll"
+          }
+          if (-not (Test-Path $dataDir)) {
+            throw "Plugin data directory was not found: $dataDir"
           }
 
-          Compress-Archive -Path $pluginRoot -DestinationPath (Join-Path $release "Gasbyn-OBS-TopBar-1.1.0-windows-x64.zip") -Force
-
           $payload = Join-Path $release "payload"
-          New-Item -ItemType Directory -Force -Path $payload | Out-Null
-          Copy-Item -Path $pluginRoot -Destination (Join-Path $payload "gasbyn-obs-topbar") -Recurse -Force
+          $modernPluginRoot = Join-Path $payload "gasbyn-obs-topbar"
+          New-Item -ItemType Directory -Force -Path $modernPluginRoot | Out-Null
+          Copy-Item -Path $buildDll -Destination (Join-Path $modernPluginRoot "gasbyn-obs-topbar.dll") -Force
+          Copy-Item -Path $dataDir -Destination (Join-Path $modernPluginRoot "data") -Recurse -Force
+
+          $modernDll = Join-Path $modernPluginRoot "gasbyn-obs-topbar.dll"
+          if (-not (Test-Path $modernDll)) { throw "Modern OBS plugin DLL is missing." }
+          if (Test-Path (Join-Path $modernPluginRoot "bin")) { throw "Legacy bin folder must not be included in the package." }
+
+          Compress-Archive -Path $modernPluginRoot -DestinationPath (Join-Path $release "Gasbyn-OBS-TopBar-1.1.1-windows-x64.zip") -Force
 
       - name: Install Inno Setup
         shell: pwsh
@@ -105,7 +117,7 @@ jobs:
           $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
           Push-Location "installer"
           try {
-            & $iscc "/DAppVersion=1.1.0" "GasbynTopBar.iss"
+            & $iscc "/DAppVersion=1.1.1" "GasbynTopBar.iss"
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
           }
           finally {
@@ -126,19 +138,20 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
+          tag_name: v1.1.1
           target_commitish: main
-          name: Gasbyn OBS TopBar v1.1.0
+          name: Gasbyn OBS TopBar v1.1.1
           body: |
-            ## Gasbyn OBS TopBar 1.1.0
+            ## Gasbyn OBS TopBar 1.1.1
 
-            Windows x64 plugin for OBS Studio 33.0.3.
+            Windows x64 plugin for OBS Studio 33.0.3+ using the non-legacy OBS 33 plugin layout.
 
             - Adds LIVE, REC, Replay, Virtual Cam and Studio controls after the native OBS menu.
             - Displays LIVE/REC elapsed timers, FPS and lagged frames in the same top row.
             - Hides the original Controls dock while the plugin is loaded; restores its previous visibility when the plugin unloads.
+            - Uses the OBS 33+ plugin folder layout: DLL directly beside the data folder.
 
             Close OBS Studio before installing the setup executable.
           files: |
-            release/Gasbyn-OBS-TopBar-Setup-1.1.0.exe
-            release/Gasbyn-OBS-TopBar-1.1.0-windows-x64.zip
+            release/Gasbyn-OBS-TopBar-Setup-1.1.1.exe
+            release/Gasbyn-OBS-TopBar-1.1.1-windows-x64.zip
