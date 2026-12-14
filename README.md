@@ -1,8 +1,8 @@
-# Gasbyn OBS TopBar 1.2.0
+# Gasbyn OBS TopBar 1.2.1
 
 Vlastní plugin pro **OBS Studio 33.0.3 (Windows x64)**. Přidává kompaktní ovládání do stejného horního řádku, ve kterém jsou nativní menu OBS:
 
-`File | Edit | View | Docks | Profile | Scene Collection | Tools | Help | Stream | LIVE timer | Record | REC timer | Virtual Cam`
+`File | Edit | View | Docks | Profile | Scene Collection | Tools | Help | Stream | LIVE timer | FPS / dropped frames | Record | REC timer | Virtual Cam`
 
 Nejde o další dock. Plugin vloží Qt widget přímo do OBS `QMenuBar`, za vestavěné položky menu.
 
@@ -12,11 +12,14 @@ Nejde o další dock. Plugin vloží Qt widget přímo do OBS `QMenuBar`, za ves
 - **Record** – start/stop nahrávání. Při nahrávání se tlačítko změní na červené **Stop Recording**.
 - **Virtual Cam** – zapnutí/vypnutí virtuální kamery; aktivní stav je fialový.
 - **LIVE timer** – skrytý, dokud neběží stream; potom zobrazuje čas ve formátu `00:00:00`.
+- **Stream stats** – při streamování zobrazuje aktuální/cílové FPS a počet dropped frames i jejich procento.
 - **REC timer** – skrytý, dokud neběží nahrávání; potom zobrazuje čas ve formátu `00:00:00`.
 - Tlačítka mají vlastní hover/pressed stavy a zaoblený vzhled.
 - Původní OBS **Controls** dock se při načtení pluginu skryje a při odpojení pluginu se obnoví jeho předchozí viditelnost.
 
 Replay a Studio Mode ovládání byla z horní lišty odstraněna. Původní spodní OBS status bar zůstává zachovaný.
+
+Statistiky se aktualizují jednou za sekundu, pouze když běží stream. Čtou přímo čítače OBS streaming outputu (`obs_output_get_frames_dropped`, `obs_output_get_total_frames`) a `obs_get_active_fps`; plugin nevytváří další vlákno, callback na každý snímek ani vlastní enkodér. Při samotném nahrávání se zobrazí pouze REC čas.
 
 ## Kompatibilita
 
@@ -24,19 +27,19 @@ Replay a Studio Mode ovládání byla z horní lišty odstraněna. Původní spo
 - OBS Studio 33.0.3
 - Qt 6 / OBS Frontend API
 
-Verze **1.2.0** přináší přepracovaný vzhled horní lišty, barevné aktivní stavy a podmíněné časovače. Zachovává instalační strukturu pro OBS 33+: DLL je umístěna přímo v kořenové složce pluginu vedle `data`.
+Verze **1.2.1** přináší přepracovaný vzhled horní lišty, barevné aktivní stavy a podmíněné časovače. Zachovává instalační strukturu pro OBS 33+: DLL je umístěna přímo v kořenové složce pluginu vedle `data`.
 
 ## Stažení a instalace
 
 Po úspěšném GitHub Actions buildu otevři [Releases](https://github.com/Gasbyn/OBS-TopBar-Plugin/releases) a stáhni:
 
-- `Gasbyn-OBS-TopBar-Setup-1.2.0.exe` – doporučený instalátor.
-- `Gasbyn-OBS-TopBar-1.2.0-windows-x64.zip` – ruční plugin balíček.
+- `Gasbyn-OBS-TopBar-Setup-1.2.1.exe` – doporučený instalátor.
+- `Gasbyn-OBS-TopBar-1.2.1-windows-x64.zip` – ruční plugin balíček.
 
 Instalace:
 
 1. Úplně zavři OBS Studio.
-2. Spusť `Gasbyn-OBS-TopBar-Setup-1.2.0.exe` (vyžaduje oprávnění správce).
+2. Spusť `Gasbyn-OBS-TopBar-Setup-1.2.1.exe` (vyžaduje oprávnění správce).
 3. Nech výchozí instalační cestu, pokud nepoužíváš portable OBS.
 4. Spusť OBS Studio 33.0.3.
 5. Ověř v OBS logu zprávu `[Gasbyn OBS TopBar] Top menu controls created`.
@@ -66,7 +69,7 @@ Workflow je v `.github/workflows/build-windows.yml`:
 - lze jej spustit ručně v záložce **Actions → Build Windows Installer → Run workflow**;
 - sestaví plugin pro Windows x64 na GitHub-hosted runneru;
 - vytvoří instalátor přes Inno Setup a samostatný ZIP pluginu;
-- po úspěšném buildu publikuje GitHub Release `v1.2.0`.
+- po úspěšném buildu publikuje GitHub Release `v1.2.1`.
 
 Pro sestavení workflow stáhne CMake helpery z oficiálního OBS Plugin Template na připnutém commitu. Verze OBS a závislostí jsou uvedeny v `buildspec.json`.
 
