@@ -29,7 +29,7 @@ OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
 constexpr auto kVersion = "1.1.0";
-constexpr auto kOrange = "#FF822E";
+const QString kOrange = QStringLiteral("#FF822E");
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QMenuBar> g_menuBar;
@@ -330,7 +330,7 @@ void createTopBar()
     g_updateTimer->start(500);
 
     updateUi();
-    blog(LOG_INFO, "[Gasbyn OBS TopBar] Top menu controls created");
+    obs_log(LOG_INFO, "[Gasbyn OBS TopBar] Top menu controls created");
 }
 
 void tryCreateTopBar()
