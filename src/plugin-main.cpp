@@ -18,7 +18,6 @@
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QTimer>
-#include <QToolBar>
 #include <QWidget>
 
 #include <algorithm>
@@ -27,7 +26,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.2.4";
+constexpr auto kVersion = "1.2.5";
 
 const QString kIdleButtonStyle = QStringLiteral(
     "QPushButton { color:#E8EDF4; background:#252B35; border:1px solid #424C5A;"
@@ -63,7 +62,7 @@ const QString kRecordTimerStyle = QStringLiteral(
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QWidget> g_bar;
-QPointer<QToolBar> g_topToolBar;
+QPointer<QMenuBar> g_menuBar;
 QPointer<QDockWidget> g_controlsDock;
 QTimer *g_retryTimer = nullptr;
 QTimer *g_updateTimer = nullptr;
@@ -103,9 +102,11 @@ QPushButton *makeButton(const QString &text, const QString &tooltip, QWidget *pa
     button->setToolTip(tooltip);
     button->setCursor(Qt::PointingHandCursor);
     button->setFocusPolicy(Qt::NoFocus);
-    button->setMinimumHeight(28);
+    button->setMinimumHeight(24);
+    button->setMaximumHeight(26);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     button->setStyleSheet(kIdleButtonStyle);
-    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     return button;
 }
 
@@ -152,16 +153,16 @@ void updateUi()
     g_wasRecording = recording;
 
     // Stream button: neutral while idle, blue while live.
-    g_streamButton->setText(streaming ? QStringLiteral("■  Stop Stream")
-                                      : QStringLiteral("●  Stream"));
+    g_streamButton->setText(streaming ? QStringLiteral("■ Stop")
+                                      : QStringLiteral("● Stream"));
     g_streamButton->setToolTip(streaming
         ? QStringLiteral("Stop the current stream")
         : QStringLiteral("Start streaming"));
     g_streamButton->setStyleSheet(streaming ? kStreamActiveStyle : kIdleButtonStyle);
 
     // Record button: neutral while idle, red while recording.
-    g_recordButton->setText(recording ? QStringLiteral("■  Stop Recording")
-                                      : QStringLiteral("●  Record"));
+    g_recordButton->setText(recording ? QStringLiteral("■ Stop")
+                                      : QStringLiteral("● Record"));
     g_recordButton->setToolTip(recording
         ? QStringLiteral("Stop the current recording")
         : QStringLiteral("Start recording"));
@@ -169,8 +170,8 @@ void updateUi()
 
     // Virtual camera has its own purple active state.
     g_virtualCamButton->setText(virtualCamActive
-        ? QStringLiteral("●  Virtual Cam ON")
-        : QStringLiteral("◉  Virtual Cam"));
+        ? QStringLiteral("● Cam ON")
+        : QStringLiteral("◉ Cam"));
     g_virtualCamButton->setToolTip(virtualCamActive
         ? QStringLiteral("Stop the OBS virtual camera")
         : QStringLiteral("Start the OBS virtual camera"));
@@ -180,12 +181,12 @@ void updateUi()
     // Time indicators are intentionally hidden unless their output is active.
     g_streamTimerLabel->setVisible(streaming);
     if (streaming)
-        g_streamTimerLabel->setText(QStringLiteral("LIVE  %1")
+        g_streamTimerLabel->setText(QStringLiteral("LIVE %1")
             .arg(formatElapsed(g_streamClock, true)));
 
     g_recordTimerLabel->setVisible(recording);
     if (recording)
-        g_recordTimerLabel->setText(QStringLiteral("REC  %1")
+        g_recordTimerLabel->setText(QStringLiteral("REC %1")
             .arg(formatElapsed(g_recordClock, true)));
 
     // Stream-only telemetry. This uses OBS' own output counters and is sampled
@@ -207,7 +208,7 @@ void updateUi()
                 ? (static_cast<double>(droppedFrames) / static_cast<double>(totalFrames)) * 100.0
                 : 0.0;
 
-            g_streamStatsLabel->setText(QStringLiteral("FPS %1/%2  ·  DROP %3 (%4%)")
+            g_streamStatsLabel->setText(QStringLiteral("FPS %1/%2 · D %3 (%4%)")
                 .arg(currentFps, 0, 'f', 1)
                 .arg(targetFps, 0, 'f', 0)
                 .arg(droppedFrames)
@@ -249,43 +250,37 @@ void createTopBar()
     if (!window || !window->menuBar())
         return;
 
-    // Keep OBS' native QMenuBar completely untouched. The full-width controls
-    // live in a dedicated non-movable toolbar immediately below the menu bar.
-    // This avoids replacing QMainWindow::menuWidget(), which can hide/destroy
-    // OBS menus and interfere with dock layout restoration.
-    auto *topToolBar = new QToolBar(QStringLiteral("Gasbyn TopBar"), window);
-    topToolBar->setObjectName(QStringLiteral("gasbynObsTopToolBar"));
-    topToolBar->setMovable(false);
-    topToolBar->setFloatable(false);
-    topToolBar->setAllowedAreas(Qt::TopToolBarArea);
-    topToolBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    topToolBar->setContentsMargins(0, 0, 0, 0);
-    topToolBar->setStyleSheet(QStringLiteral(
-        "QToolBar#gasbynObsTopToolBar { spacing:0px; padding:0px; border:0px; }"));
+    // Keep OBS' native QMenuBar and all menu actions untouched. A compact
+    // corner widget places the controls on the SAME row, immediately after Help.
+    // Fixed-size controls keep the menu readable on portrait/narrow displays.
+    auto *menuBar = window->menuBar();
+    g_menuBar = menuBar;
 
-    auto *bar = new QWidget(topToolBar);
+    auto *bar = new QWidget(menuBar);
     bar->setObjectName(QStringLiteral("gasbynObsTopBar"));
     bar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     bar->setStyleSheet(QStringLiteral(
         "QWidget#gasbynObsTopBar { background:transparent; }"));
 
     auto *layout = new QHBoxLayout(bar);
-    layout->setContentsMargins(6, 1, 7, 1);
-    layout->setSpacing(6);
+    layout->setContentsMargins(4, 0, 5, 0);
+    layout->setSpacing(4);
 
-    g_streamButton = makeButton(QStringLiteral("●  Stream"),
+    g_streamButton = makeButton(QStringLiteral("● Stream"),
         QStringLiteral("Start or stop streaming"), bar);
     g_streamTimerLabel = makeTimerLabel(kStreamTimerStyle, bar);
 
-    g_recordButton = makeButton(QStringLiteral("●  Record"),
+    g_recordButton = makeButton(QStringLiteral("● Record"),
         QStringLiteral("Start or stop recording"), bar);
     g_recordTimerLabel = makeTimerLabel(kRecordTimerStyle, bar);
 
     g_streamStatsLabel = new QLabel(bar);
     g_streamStatsLabel->setAlignment(Qt::AlignCenter);
-    g_streamStatsLabel->setMinimumHeight(26);
+    g_streamStatsLabel->setMinimumHeight(24);
+    g_streamStatsLabel->setMaximumHeight(26);
+    g_streamStatsLabel->setMaximumWidth(142);
     g_streamStatsLabel->setMinimumWidth(0);
-    g_streamStatsLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    g_streamStatsLabel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     g_streamStatsLabel->setStyleSheet(QStringLiteral(
         "QLabel { color:#BBF7D0; background:#052E16; border:1px solid #15803D;"
         " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
@@ -293,8 +288,11 @@ void createTopBar()
     g_streamStatsLabel->setToolTip(QStringLiteral(
         "Live FPS and dropped frames from the OBS streaming output. Updated once per second."));
 
-    g_virtualCamButton = makeButton(QStringLiteral("◉  Virtual Cam"),
+    g_virtualCamButton = makeButton(QStringLiteral("◉ Cam"),
         QStringLiteral("Start or stop the OBS virtual camera"), bar);
+    g_streamButton->setMinimumWidth(76);
+    g_recordButton->setMinimumWidth(76);
+    g_virtualCamButton->setMinimumWidth(66);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTimerLabel);
@@ -329,14 +327,12 @@ void createTopBar()
         updateUi();
     });
 
-    // Add the full-width controls row without replacing or reparenting the
-    // native OBS menu bar. QMainWindow lays the toolbar out across the top area.
-    topToolBar->addWidget(bar);
-    window->addToolBar(Qt::TopToolBarArea, topToolBar);
-    g_topToolBar = topToolBar;
+    // Place the compact controls directly after Help on the native menu row.
+    menuBar->setCornerWidget(bar, Qt::TopRightCorner);
     g_bar = bar;
-    topToolBar->show();
     bar->show();
+    bar->adjustSize();
+    menuBar->updateGeometry();
 
     // Hide the original Controls dock to avoid showing duplicate controls.
     // Its previous visibility is restored when the plugin unloads.
@@ -395,12 +391,13 @@ void obs_module_unload(void)
         g_controlsDock->setVisible(g_controlsDockWasVisible);
 
     if (g_mainWindow && g_topToolBar) {
-        g_mainWindow->removeToolBar(g_topToolBar);
-        g_topToolBar->deleteLater();
+        if (g_menuBar)
+            g_menuBar->setCornerWidget(nullptr, Qt::TopRightCorner);
+        g_bar->deleteLater();
     }
 
     g_bar = nullptr;
-    g_topToolBar = nullptr;
+    g_menuBar = nullptr;
     g_mainWindow = nullptr;
     g_controlsDock = nullptr;
     g_streamButton = nullptr;
