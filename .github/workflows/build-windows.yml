@@ -38,34 +38,29 @@ jobs:
           }
           Set-Content -Path $buildspecCmake -Value $cmakeText -Encoding UTF8
 
-          # Normalize the top-level directory name from the official OBS source archive.
-          # The published release tarball may use a different root folder name than the
-          # OBS plugin template expects (obs-studio-33.0.3).
+          # Normalize the root directory name from the official OBS source archive.
           $commonCmake = ".\cmake\common\buildspec_common.cmake"
           $commonText = Get-Content $commonCmake -Raw
-          $extractNeedle = @'
-      if(dependency STREQUAL obs-studio)
-        file(ARCHIVE_EXTRACT INPUT "\${dependencies_dir}/\${file}" DESTINATION "\${dependencies_dir}")
-      else()
-'@
-          $extractReplacement = @'
-      if(dependency STREQUAL obs-studio)
-        file(ARCHIVE_EXTRACT INPUT "\${dependencies_dir}/\${file}" DESTINATION "\${dependencies_dir}")
-        if(NOT EXISTS "\${dependencies_dir}/\${destination}/CMakeLists.txt")
-          file(GLOB _obs_extracted_dirs LIST_DIRECTORIES TRUE "\${dependencies_dir}/*")
-          foreach(_obs_extracted_dir IN LISTS _obs_extracted_dirs)
-            if(IS_DIRECTORY "\${_obs_extracted_dir}" AND EXISTS "\${_obs_extracted_dir}/CMakeLists.txt")
-              file(COPY "\${_obs_extracted_dir}/" DESTINATION "\${dependencies_dir}/\${destination}")
-              break()
-            endif()
-          endforeach()
-        endif()
-      else()
-'@
-          if (-not $commonText.Contains($extractNeedle)) {
+          $pattern = 'if\(dependency STREQUAL obs-studio\)\s+file\(ARCHIVE_EXTRACT INPUT "\$\{dependencies_dir\}/\$\{file\}" DESTINATION "\$\{dependencies_dir\}"\)\s+else\(\)'
+          $nl = [Environment]::NewLine
+          $replacement = @(
+            'if(dependency STREQUAL obs-studio)'
+            '        file(ARCHIVE_EXTRACT INPUT "\${dependencies_dir}/\${file}" DESTINATION "\${dependencies_dir}")'
+            '        if(NOT EXISTS "\${dependencies_dir}/\${destination}/CMakeLists.txt")'
+            '          file(GLOB _obs_extracted_dirs LIST_DIRECTORIES TRUE "\${dependencies_dir}/*")'
+            '          foreach(_obs_extracted_dir IN LISTS _obs_extracted_dirs)'
+            '            if(IS_DIRECTORY "\${_obs_extracted_dir}" AND EXISTS "\${_obs_extracted_dir}/CMakeLists.txt")'
+            '              file(COPY "\${_obs_extracted_dir}/" DESTINATION "\${dependencies_dir}/\${destination}")'
+            '              break()'
+            '            endif()'
+            '          endforeach()'
+            '        endif()'
+            '      else()'
+          ) -join $nl
+          if ($commonText -notmatch $pattern) {
             throw "Could not locate OBS source extraction block in buildspec_common.cmake."
           }
-          $commonText = $commonText.Replace($extractNeedle, $extractReplacement)
+          $commonText = [regex]::Replace($commonText, $pattern, $replacement, 1)
           Set-Content -Path $commonCmake -Value $commonText -Encoding UTF8
 
       - name: Configure plugin (downloads pinned OBS dependencies)
