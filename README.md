@@ -1,4 +1,4 @@
-# Gasbyn OBS TopBar 1.1.1
+# Gasbyn OBS TopBar 1.1.2
 
 Vlastní plugin pro **OBS Studio 33.0.3 (Windows x64)**. Přidává kompaktní ovládání do stejného horního řádku, ve kterém jsou nativní menu OBS:
 
@@ -16,7 +16,7 @@ Nejde o další dock. Plugin vloží Qt widget přímo do OBS `QMenuBar`, za ves
 - **Status** – LIVE/REC stopky, aktuální/cílové FPS a počet lagged frames od spuštění OBS.
 - Původní OBS **Controls** dock se při načtení pluginu skryje a při odpojení pluginu se obnoví jeho předchozí viditelnost.
 
-Stopky se v této verzi počítají od okamžiku, kdy plugin zaznamená aktivaci výstupu. Původní spodní OBS status bar zůstává zachovaný.
+Stopky se v této verzi počítají od okamžiku, kdy plugin zaznamená aktivaci výstupu. Původní spodní OBS status bar zůstává zachovaný. Lišta se v Qt vkládá do pravého rohu horního menu přes `QMenuBar::setCornerWidget()`.
 
 ## Kompatibilita
 
@@ -24,19 +24,19 @@ Stopky se v této verzi počítají od okamžiku, kdy plugin zaznamená aktivaci
 - OBS Studio 33.0.3
 - Qt 6 / OBS Frontend API
 
-Verze **1.1.1** opravuje instalační strukturu pro OBS 33 a novější. DLL je umístěna přímo v kořenové složce pluginu vedle `data`; stará podsložka `bin/64bit` už se do instalačního ZIPu ani instalátoru nezabalí.
+Verze **1.1.2** opravuje instalační strukturu pro OBS 33 a novější. DLL je umístěna přímo v kořenové složce pluginu vedle `data`; stará podsložka `bin/64bit` už se do instalačního ZIPu ani instalátoru nezabalí.
 
 ## Stažení a instalace
 
 Po úspěšném GitHub Actions buildu otevři [Releases](https://github.com/Gasbyn/OBS-TopBar-Plugin/releases) a stáhni:
 
-- `Gasbyn-OBS-TopBar-Setup-1.1.1.exe` – doporučený instalátor.
-- `Gasbyn-OBS-TopBar-1.1.1-windows-x64.zip` – ruční plugin balíček.
+- `Gasbyn-OBS-TopBar-Setup-1.1.2.exe` – doporučený instalátor.
+- `Gasbyn-OBS-TopBar-1.1.2-windows-x64.zip` – ruční plugin balíček.
 
 Instalace:
 
 1. Úplně zavři OBS Studio.
-2. Spusť `Gasbyn-OBS-TopBar-Setup-1.1.1.exe` (vyžaduje oprávnění správce).
+2. Spusť `Gasbyn-OBS-TopBar-Setup-1.1.2.exe` (vyžaduje oprávnění správce).
 3. Nech výchozí instalační cestu, pokud nepoužíváš portable OBS.
 4. Spusť OBS Studio 33.0.3.
 5. Ověř v OBS logu zprávu `[Gasbyn OBS TopBar] Top menu controls created`.
@@ -66,7 +66,7 @@ Workflow je v `.github/workflows/build-windows.yml`:
 - lze jej spustit ručně v záložce **Actions → Build Windows Installer → Run workflow**;
 - sestaví plugin pro Windows x64 na GitHub-hosted runneru;
 - vytvoří instalátor přes Inno Setup a samostatný ZIP pluginu;
-- po úspěšném buildu publikuje GitHub Release `v1.1.1`.
+- po úspěšném buildu publikuje GitHub Release `v1.1.2`.
 
 Pro sestavení workflow stáhne CMake helpery z oficiálního OBS Plugin Template na připnutém commitu. Verze OBS a závislostí jsou uvedeny v `buildspec.json`.
 
