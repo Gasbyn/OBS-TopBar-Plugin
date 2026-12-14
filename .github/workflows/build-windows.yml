@@ -1,0 +1,108 @@
+name: Build Windows Installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build OBS 33.0.3 plugin and installer
+    runs-on: windows-2022
+    timeout-minutes: 100
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare official OBS plugin build helpers
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/obsproject/obs-plugintemplate.git .obs-plugintemplate
+          Copy-Item -Path ".obs-plugintemplate\cmake" -Destination ".\cmake" -Recurse -Force
+          if (-not (Test-Path ".\cmake\common\bootstrap.cmake")) {
+            throw "OBS plugin template CMake helpers were not copied."
+          }
+
+      - name: Configure plugin (downloads pinned OBS dependencies)
+        run: cmake --preset windows-x64
+
+      - name: Build plugin
+        run: cmake --build --preset windows-x64 --config RelWithDebInfo --parallel 2
+
+      - name: Stage and validate plugin
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:GITHUB_WORKSPACE "stage"
+          $release = Join-Path $env:GITHUB_WORKSPACE "release"
+          New-Item -ItemType Directory -Force -Path $stage, $release | Out-Null
+
+          cmake --install "build_x64" --prefix $stage --config RelWithDebInfo
+          if ($LASTEXITCODE -ne 0) { throw "CMake install failed." }
+
+          $pluginRoot = Join-Path $stage "gasbyn-obs-topbar"
+          $dll = Join-Path $pluginRoot "bin\64bit\gasbyn-obs-topbar.dll"
+          if (-not (Test-Path $dll)) {
+            Get-ChildItem $stage -Recurse | Format-Table FullName
+            throw "Plugin DLL was not found at expected path: $dll"
+          }
+
+          Compress-Archive -Path $pluginRoot -DestinationPath (Join-Path $release "Gasbyn-OBS-TopBar-1.1.0-windows-x64.zip") -Force
+
+          $payload = Join-Path $release "payload"
+          New-Item -ItemType Directory -Force -Path $payload | Out-Null
+          Copy-Item -Path $pluginRoot -Destination (Join-Path $payload "gasbyn-obs-topbar") -Recurse -Force
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler was not found." }
+
+      - name: Compile setup EXE
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          Push-Location "installer"
+          try {
+            & $iscc "/DAppVersion=1.1.0" "GasbynTopBar.iss"
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+          }
+          finally {
+            Pop-Location
+          }
+
+      - name: Upload installer and plugin ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gasbyn-OBS-TopBar-Windows-Installer
+          path: |
+            release/*.exe
+            release/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.0
+          target_commitish: main
+          name: Gasbyn OBS TopBar v1.1.0
+          body: |
+            ## Gasbyn OBS TopBar 1.1.0
+
+            Windows x64 plugin for OBS Studio 33.0.3.
+
+            - Adds LIVE, REC, Replay, Virtual Cam and Studio controls after the native OBS menu.
+            - Displays LIVE/REC elapsed timers, FPS and lagged frames in the same top row.
+            - Hides the original Controls dock while the plugin is loaded; restores its previous visibility when the plugin unloads.
+
+            Close OBS Studio before installing the setup executable.
+          files: |
+            release/Gasbyn-OBS-TopBar-Setup-1.1.0.exe
+            release/Gasbyn-OBS-TopBar-1.1.0-windows-x64.zip
