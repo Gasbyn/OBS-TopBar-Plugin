@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.1.1"
 #endif
 
 [Setup]
@@ -21,7 +21,7 @@ WizardStyle=modern
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
-UninstallDisplayIcon={app}\bin\64bit\gasbyn-obs-topbar.dll
+UninstallDisplayIcon={app}\gasbyn-obs-topbar.dll
 CloseApplications=yes
 RestartApplications=no
 
@@ -30,6 +30,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "..\release\payload\gasbyn-obs-topbar\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; Remove the previous OBS 32 / OBS 33 legacy layout when upgrading.
+Type: filesandordirs; Name: "{app}\bin\64bit"
 
 [Icons]
 Name: "{group}\Gasbyn OBS TopBar - Uninstall"; Filename: "{uninstallexe}"
