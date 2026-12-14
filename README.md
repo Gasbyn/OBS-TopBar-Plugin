@@ -1,22 +1,22 @@
-# Gasbyn OBS TopBar 1.1.2
+# Gasbyn OBS TopBar 1.2.0
 
 Vlastní plugin pro **OBS Studio 33.0.3 (Windows x64)**. Přidává kompaktní ovládání do stejného horního řádku, ve kterém jsou nativní menu OBS:
 
-`File | Edit | View | Docks | Profile | Scene Collection | Tools | Help | ● LIVE | ● REC | Replay | Virtual Cam | Studio | Status`
+`File | Edit | View | Docks | Profile | Scene Collection | Tools | Help | Stream | LIVE timer | Record | REC timer | Virtual Cam`
 
 Nejde o další dock. Plugin vloží Qt widget přímo do OBS `QMenuBar`, za vestavěné položky menu.
 
 ## Funkce
 
-- **LIVE** – start/stop streamu.
-- **REC** – start/stop nahrávání.
-- **Replay** – levé kliknutí spustí Replay Buffer, pokud je vypnutý; pokud běží, uloží replay. Pravé kliknutí otevře nabídku Start / Save / Stop.
-- **Virtual Cam** – zapnutí/vypnutí virtuální kamery.
-- **Studio** – zapnutí/vypnutí Studio Mode.
-- **Status** – LIVE/REC stopky, aktuální/cílové FPS a počet lagged frames od spuštění OBS.
+- **Stream** – start/stop streamu. Neaktivní tlačítko je tmavé, při živém vysílání se změní na modré **Stop Stream**.
+- **Record** – start/stop nahrávání. Při nahrávání se tlačítko změní na červené **Stop Recording**.
+- **Virtual Cam** – zapnutí/vypnutí virtuální kamery; aktivní stav je fialový.
+- **LIVE timer** – skrytý, dokud neběží stream; potom zobrazuje čas ve formátu `00:00:00`.
+- **REC timer** – skrytý, dokud neběží nahrávání; potom zobrazuje čas ve formátu `00:00:00`.
+- Tlačítka mají vlastní hover/pressed stavy a zaoblený vzhled.
 - Původní OBS **Controls** dock se při načtení pluginu skryje a při odpojení pluginu se obnoví jeho předchozí viditelnost.
 
-Stopky se v této verzi počítají od okamžiku, kdy plugin zaznamená aktivaci výstupu. Původní spodní OBS status bar zůstává zachovaný. Lišta se v Qt vkládá do pravého rohu horního menu přes `QMenuBar::setCornerWidget()`.
+Replay a Studio Mode ovládání byla z horní lišty odstraněna. Původní spodní OBS status bar zůstává zachovaný.
 
 ## Kompatibilita
 
@@ -24,19 +24,19 @@ Stopky se v této verzi počítají od okamžiku, kdy plugin zaznamená aktivaci
 - OBS Studio 33.0.3
 - Qt 6 / OBS Frontend API
 
-Verze **1.1.2** opravuje instalační strukturu pro OBS 33 a novější. DLL je umístěna přímo v kořenové složce pluginu vedle `data`; stará podsložka `bin/64bit` už se do instalačního ZIPu ani instalátoru nezabalí.
+Verze **1.2.0** přináší přepracovaný vzhled horní lišty, barevné aktivní stavy a podmíněné časovače. Zachovává instalační strukturu pro OBS 33+: DLL je umístěna přímo v kořenové složce pluginu vedle `data`.
 
 ## Stažení a instalace
 
 Po úspěšném GitHub Actions buildu otevři [Releases](https://github.com/Gasbyn/OBS-TopBar-Plugin/releases) a stáhni:
 
-- `Gasbyn-OBS-TopBar-Setup-1.1.2.exe` – doporučený instalátor.
-- `Gasbyn-OBS-TopBar-1.1.2-windows-x64.zip` – ruční plugin balíček.
+- `Gasbyn-OBS-TopBar-Setup-1.2.0.exe` – doporučený instalátor.
+- `Gasbyn-OBS-TopBar-1.2.0-windows-x64.zip` – ruční plugin balíček.
 
 Instalace:
 
 1. Úplně zavři OBS Studio.
-2. Spusť `Gasbyn-OBS-TopBar-Setup-1.1.2.exe` (vyžaduje oprávnění správce).
+2. Spusť `Gasbyn-OBS-TopBar-Setup-1.2.0.exe` (vyžaduje oprávnění správce).
 3. Nech výchozí instalační cestu, pokud nepoužíváš portable OBS.
 4. Spusť OBS Studio 33.0.3.
 5. Ověř v OBS logu zprávu `[Gasbyn OBS TopBar] Top menu controls created`.
@@ -56,7 +56,7 @@ C:\\ProgramData\\obs-studio\\plugins\\gasbyn-obs-topbar\\
       en-US.ini
 ```
 
-The installer upgrades the previous Gasbyn OBS TopBar 1.1.0 layout and removes its old `bin\\64bit` subfolder. Close OBS before updating.
+The installer upgrades the previous Gasbyn OBS TopBar layout and removes its old `bin\\64bit` subfolder. Close OBS before updating.
 
 ## GitHub Actions a Release
 
@@ -66,7 +66,7 @@ Workflow je v `.github/workflows/build-windows.yml`:
 - lze jej spustit ručně v záložce **Actions → Build Windows Installer → Run workflow**;
 - sestaví plugin pro Windows x64 na GitHub-hosted runneru;
 - vytvoří instalátor přes Inno Setup a samostatný ZIP pluginu;
-- po úspěšném buildu publikuje GitHub Release `v1.1.2`.
+- po úspěšném buildu publikuje GitHub Release `v1.2.0`.
 
 Pro sestavení workflow stáhne CMake helpery z oficiálního OBS Plugin Template na připnutém commitu. Verze OBS a závislostí jsou uvedeny v `buildspec.json`.
 
