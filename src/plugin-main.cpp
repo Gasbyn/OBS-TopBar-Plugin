@@ -21,7 +21,6 @@
 #include <QStringList>
 #include <QTimer>
 #include <QWidget>
-#include <QWidgetAction>
 
 #include <algorithm>
 
@@ -29,13 +28,12 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.1.1";
+constexpr auto kVersion = "1.1.2";
 const QString kOrange = QStringLiteral("#FF822E");
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QMenuBar> g_menuBar;
 QPointer<QWidget> g_bar;
-QPointer<QWidgetAction> g_topBarAction;
 QPointer<QDockWidget> g_controlsDock;
 QTimer *g_retryTimer = nullptr;
 QTimer *g_updateTimer = nullptr;
@@ -310,13 +308,14 @@ void createTopBar()
         updateUi();
     });
 
-    auto *topBarAction = new QWidgetAction(menuBar);
-    topBarAction->setObjectName(QStringLiteral("gasbynObsTopBarAction"));
-    topBarAction->setDefaultWidget(bar);
-    menuBar->addAction(topBarAction);
-
-    g_topBarAction = topBarAction;
+    // QMenuBar::setCornerWidget is the supported Qt API for placing a
+    // real QWidget at the right edge of the native menu bar. A QWidgetAction
+    // added to QMenuBar can be rendered as an ordinary menu action instead
+    // of embedding its default widget, so do not use QWidgetAction here.
+    menuBar->setCornerWidget(bar, Qt::TopRightCorner);
     g_bar = bar;
+    bar->show();
+    bar->adjustSize();
 
     // Hide the original Controls dock to avoid showing duplicate controls.
     // Its previous visibility is restored when the plugin unloads.
@@ -374,16 +373,14 @@ void obs_module_unload(void)
     if (g_controlsDock)
         g_controlsDock->setVisible(g_controlsDockWasVisible);
 
-    if (g_menuBar && g_topBarAction)
-        g_menuBar->removeAction(g_topBarAction);
-
-    if (g_topBarAction)
-        g_topBarAction->deleteLater();
+    if (g_menuBar && g_bar) {
+        g_menuBar->setCornerWidget(nullptr, Qt::TopRightCorner);
+        g_bar->deleteLater();
+    }
 
     g_bar = nullptr;
     g_menuBar = nullptr;
     g_mainWindow = nullptr;
-    g_topBarAction = nullptr;
     g_controlsDock = nullptr;
     g_streamButton = nullptr;
     g_recordButton = nullptr;
