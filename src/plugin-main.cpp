@@ -25,7 +25,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.2.2";
+constexpr auto kVersion = "1.2.3";
 
 const QString kIdleButtonStyle = QStringLiteral(
     "QPushButton { color:#E8EDF4; background:#252B35; border:1px solid #424C5A;"
@@ -248,14 +248,15 @@ void createTopBar()
     if (!window || !window->menuBar())
         return;
 
-    auto *menuBar = window->menuBar();
+    auto *originalMenuBar = window->menuBar();
     g_mainWindow = window;
-    g_menuBar = menuBar;
 
     // QMenuBar::setCornerWidget() only allocates the corner widget's sizeHint.
     // On narrow/portrait displays this squeezes the controls into a tiny corner.
-    // Wrap the original menu bar and the controls in one full-width menu host:
-    // native menus stay on the left, while the controls expand across the rest.
+    // Build a full-width menu host with a replacement QMenuBar on the left and
+    // an expanding controls row on the right. Move the existing menu actions
+    // (and their QMenus) to the replacement before QMainWindow replaces the old
+    // menu widget, so the native OBS menus and their shortcuts remain intact.
     auto *menuHost = new QWidget(window);
     menuHost->setObjectName(QStringLiteral("gasbynObsMenuHost"));
     menuHost->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -263,8 +264,29 @@ void createTopBar()
     hostLayout->setContentsMargins(0, 0, 0, 0);
     hostLayout->setSpacing(0);
 
-    menuBar->setParent(menuHost);
+    auto *menuBar = new QMenuBar(menuHost);
+    menuBar->setNativeMenuBar(false);
     menuBar->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    const auto menuActions = originalMenuBar->actions();
+    for (QAction *action : menuActions) {
+        originalMenuBar->removeAction(action);
+        if (QMenu *menu = action->menu()) {
+            menu->setParent(menuBar);
+            menuBar->addMenu(menu);
+        } else {
+            action->setParent(menuBar);
+            menuBar->addAction(action);
+        }
+    }
+
+    for (Qt::Corner corner : {Qt::TopLeftCorner, Qt::TopRightCorner}) {
+        if (QWidget *cornerWidget = originalMenuBar->cornerWidget(corner)) {
+            cornerWidget->setParent(menuBar);
+            menuBar->setCornerWidget(cornerWidget, corner);
+        }
+    }
+
+    g_menuBar = menuBar;
     hostLayout->addWidget(menuBar, 0);
 
     auto *bar = new QWidget(menuHost);
