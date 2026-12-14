@@ -1,0 +1,6 @@
+build_*/
+.deps/
+release/
+stage/
+*.user
+*.suo
