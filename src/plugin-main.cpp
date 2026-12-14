@@ -29,7 +29,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.1.0";
+constexpr auto kVersion = "1.1.1";
 const QString kOrange = QStringLiteral("#FF822E");
 
 QPointer<QMainWindow> g_mainWindow;
