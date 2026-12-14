@@ -25,7 +25,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.2.1";
+constexpr auto kVersion = "1.2.2";
 
 const QString kIdleButtonStyle = QStringLiteral(
     "QPushButton { color:#E8EDF4; background:#252B35; border:1px solid #424C5A;"
@@ -61,6 +61,7 @@ const QString kRecordTimerStyle = QStringLiteral(
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QMenuBar> g_menuBar;
+QPointer<QWidget> g_menuHost;
 QPointer<QWidget> g_bar;
 QPointer<QDockWidget> g_controlsDock;
 QTimer *g_retryTimer = nullptr;
@@ -103,7 +104,7 @@ QPushButton *makeButton(const QString &text, const QString &tooltip, QWidget *pa
     button->setFocusPolicy(Qt::NoFocus);
     button->setMinimumHeight(28);
     button->setStyleSheet(kIdleButtonStyle);
-    button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     return button;
 }
 
@@ -251,9 +252,24 @@ void createTopBar()
     g_mainWindow = window;
     g_menuBar = menuBar;
 
-    auto *bar = new QWidget(menuBar);
+    // QMenuBar::setCornerWidget() only allocates the corner widget's sizeHint.
+    // On narrow/portrait displays this squeezes the controls into a tiny corner.
+    // Wrap the original menu bar and the controls in one full-width menu host:
+    // native menus stay on the left, while the controls expand across the rest.
+    auto *menuHost = new QWidget(window);
+    menuHost->setObjectName(QStringLiteral("gasbynObsMenuHost"));
+    menuHost->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    auto *hostLayout = new QHBoxLayout(menuHost);
+    hostLayout->setContentsMargins(0, 0, 0, 0);
+    hostLayout->setSpacing(0);
+
+    menuBar->setParent(menuHost);
+    menuBar->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    hostLayout->addWidget(menuBar, 0);
+
+    auto *bar = new QWidget(menuHost);
     bar->setObjectName(QStringLiteral("gasbynObsTopBar"));
-    bar->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
+    bar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     bar->setStyleSheet(QStringLiteral(
         "QWidget#gasbynObsTopBar { background:transparent; }"));
 
@@ -272,7 +288,8 @@ void createTopBar()
     g_streamStatsLabel = new QLabel(bar);
     g_streamStatsLabel->setAlignment(Qt::AlignCenter);
     g_streamStatsLabel->setMinimumHeight(26);
-    g_streamStatsLabel->setMinimumWidth(184);
+    g_streamStatsLabel->setMinimumWidth(0);
+    g_streamStatsLabel->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     g_streamStatsLabel->setStyleSheet(QStringLiteral(
         "QLabel { color:#BBF7D0; background:#052E16; border:1px solid #15803D;"
         " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
@@ -316,11 +333,14 @@ void createTopBar()
         updateUi();
     });
 
-    // Place the controls directly in the right corner of the native OBS menu.
-    menuBar->setCornerWidget(bar, Qt::TopRightCorner);
+    // The control row gets all remaining horizontal space in the menu host.
+    // Expanding buttons distribute themselves instead of being clipped at the edge.
+    hostLayout->addWidget(bar, 1);
+    window->setMenuWidget(menuHost);
+    g_menuHost = menuHost;
     g_bar = bar;
+    menuHost->show();
     bar->show();
-    bar->adjustSize();
 
     // Hide the original Controls dock to avoid showing duplicate controls.
     // Its previous visibility is restored when the plugin unloads.
@@ -378,9 +398,12 @@ void obs_module_unload(void)
     if (g_controlsDock)
         g_controlsDock->setVisible(g_controlsDockWasVisible);
 
-    if (g_menuBar && g_bar) {
-        g_menuBar->setCornerWidget(nullptr, Qt::TopRightCorner);
-        g_bar->deleteLater();
+    if (g_mainWindow && g_menuBar && g_menuHost) {
+        // Detach the original menu bar before replacing the wrapper so Qt does
+        // not destroy it with the old host.
+        g_menuBar->setParent(g_mainWindow);
+        g_mainWindow->setMenuWidget(g_menuBar);
+        g_menuHost = nullptr; // QMainWindow owns and deletes the old host.
     }
 
     g_bar = nullptr;
