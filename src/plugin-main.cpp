@@ -2,6 +2,7 @@
 #include <plugin-support.h>
 #include <obs-frontend-api.h>
 #include <obs.h>
+#include <obs.hpp>
 
 #include <QApplication>
 #include <QDockWidget>
@@ -24,7 +25,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.2.0";
+constexpr auto kVersion = "1.2.1";
 
 const QString kIdleButtonStyle = QStringLiteral(
     "QPushButton { color:#E8EDF4; background:#252B35; border:1px solid #424C5A;"
@@ -70,6 +71,7 @@ QPushButton *g_recordButton = nullptr;
 QPushButton *g_virtualCamButton = nullptr;
 QLabel *g_streamTimerLabel = nullptr;
 QLabel *g_recordTimerLabel = nullptr;
+QLabel *g_streamStatsLabel = nullptr;
 
 QElapsedTimer g_streamClock;
 QElapsedTimer g_recordClock;
@@ -183,6 +185,50 @@ void updateUi()
     if (recording)
         g_recordTimerLabel->setText(QStringLiteral("REC  %1")
             .arg(formatElapsed(g_recordClock, true)));
+
+    // Stream-only telemetry. This uses OBS' own output counters and is sampled
+    // by the single 1-second UI timer. No extra threads, encoders or frame hooks.
+    g_streamStatsLabel->setVisible(streaming);
+    if (streaming) {
+        struct obs_video_info videoInfo = {};
+        const bool hasVideoInfo = obs_get_video_info(&videoInfo);
+        const double currentFps = obs_get_active_fps();
+        const double targetFps = (hasVideoInfo && videoInfo.fps_den != 0)
+            ? static_cast<double>(videoInfo.fps_num) / static_cast<double>(videoInfo.fps_den)
+            : 0.0;
+
+        OBSOutputAutoRelease streamOutput = obs_frontend_get_streaming_output();
+        if (streamOutput) {
+            const int droppedFrames = std::max(0, obs_output_get_frames_dropped(streamOutput));
+            const int totalFrames = std::max(0, obs_output_get_total_frames(streamOutput));
+            const double droppedPercent = totalFrames > 0
+                ? (static_cast<double>(droppedFrames) / static_cast<double>(totalFrames)) * 100.0
+                : 0.0;
+
+            g_streamStatsLabel->setText(QStringLiteral("FPS %1/%2  ·  DROP %3 (%4%)")
+                .arg(currentFps, 0, 'f', 1)
+                .arg(targetFps, 0, 'f', 0)
+                .arg(droppedFrames)
+                .arg(droppedPercent, 0, 'f', 2));
+
+            if (droppedPercent >= 1.0) {
+                g_streamStatsLabel->setStyleSheet(QStringLiteral(
+                    "QLabel { color:#FECACA; background:#450A0A; border:1px solid #B91C1C;"
+                    " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
+            } else if (droppedPercent >= 0.1) {
+                g_streamStatsLabel->setStyleSheet(QStringLiteral(
+                    "QLabel { color:#FED7AA; background:#431407; border:1px solid #C2410C;"
+                    " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
+            } else {
+                g_streamStatsLabel->setStyleSheet(QStringLiteral(
+                    "QLabel { color:#BBF7D0; background:#052E16; border:1px solid #15803D;"
+                    " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
+            }
+        } else {
+            g_streamStatsLabel->setText(QStringLiteral("FPS %1  ·  DROP --")
+                .arg(currentFps, 0, 'f', 1));
+        }
+    }
 }
 
 void onFrontendEvent(enum obs_frontend_event, void *)
@@ -223,11 +269,23 @@ void createTopBar()
         QStringLiteral("Start or stop recording"), bar);
     g_recordTimerLabel = makeTimerLabel(kRecordTimerStyle, bar);
 
+    g_streamStatsLabel = new QLabel(bar);
+    g_streamStatsLabel->setAlignment(Qt::AlignCenter);
+    g_streamStatsLabel->setMinimumHeight(26);
+    g_streamStatsLabel->setMinimumWidth(184);
+    g_streamStatsLabel->setStyleSheet(QStringLiteral(
+        "QLabel { color:#BBF7D0; background:#052E16; border:1px solid #15803D;"
+        " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
+    g_streamStatsLabel->setVisible(false);
+    g_streamStatsLabel->setToolTip(QStringLiteral(
+        "Live FPS and dropped frames from the OBS streaming output. Updated once per second."));
+
     g_virtualCamButton = makeButton(QStringLiteral("◉  Virtual Cam"),
         QStringLiteral("Start or stop the OBS virtual camera"), bar);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTimerLabel);
+    layout->addWidget(g_streamStatsLabel);
     addSeparator(layout, bar);
     layout->addWidget(g_recordButton);
     layout->addWidget(g_recordTimerLabel);
@@ -274,7 +332,7 @@ void createTopBar()
 
     g_updateTimer = new QTimer(bar);
     QObject::connect(g_updateTimer, &QTimer::timeout, bar, updateUi);
-    g_updateTimer->start(250);
+    g_updateTimer->start(1000);
 
     updateUi();
     obs_log(LOG_INFO, "[Gasbyn OBS TopBar] Top menu controls created");
@@ -334,6 +392,7 @@ void obs_module_unload(void)
     g_virtualCamButton = nullptr;
     g_streamTimerLabel = nullptr;
     g_recordTimerLabel = nullptr;
+    g_streamStatsLabel = nullptr;
 
     blog(LOG_INFO, "[Gasbyn OBS TopBar] Unloaded");
 }
