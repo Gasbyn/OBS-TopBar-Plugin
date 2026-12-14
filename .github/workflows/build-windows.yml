@@ -21,7 +21,8 @@ jobs:
       - name: Prepare official OBS plugin build helpers
         shell: pwsh
         run: |
-          git clone --depth 1 https://github.com/obsproject/obs-plugintemplate.git .obs-plugintemplate
+          git clone --filter=blob:none https://github.com/obsproject/obs-plugintemplate.git .obs-plugintemplate
+          git -C .obs-plugintemplate checkout 3e7d7ac3b5342cd7d9b88890b9c70b472d1520fc
           Copy-Item -Path ".obs-plugintemplate\cmake" -Destination ".\cmake" -Recurse -Force
           if (-not (Test-Path ".\cmake\common\bootstrap.cmake")) {
             throw "OBS plugin template CMake helpers were not copied."
