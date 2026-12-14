@@ -153,7 +153,7 @@ void updateUi()
     g_wasRecording = recording;
 
     // Stream button: neutral while idle, blue while live.
-    g_streamButton->setText(streaming ? QStringLiteral("■ Stop")
+    g_streamButton->setText(streaming ? QStringLiteral("■ Live")
                                       : QStringLiteral("● Stream"));
     g_streamButton->setToolTip(streaming
         ? QStringLiteral("Stop the current stream")
@@ -161,7 +161,7 @@ void updateUi()
     g_streamButton->setStyleSheet(streaming ? kStreamActiveStyle : kIdleButtonStyle);
 
     // Record button: neutral while idle, red while recording.
-    g_recordButton->setText(recording ? QStringLiteral("■ Stop")
+    g_recordButton->setText(recording ? QStringLiteral("■ Rec")
                                       : QStringLiteral("● Record"));
     g_recordButton->setToolTip(recording
         ? QStringLiteral("Stop the current recording")
