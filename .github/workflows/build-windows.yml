@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: gasbyn-obs-topbar-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-windows:
     name: Build OBS 33.0.3 plugin and installer
