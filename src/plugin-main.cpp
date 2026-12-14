@@ -232,6 +232,13 @@ void updateUi()
                 .arg(currentFps, 0, 'f', 1));
         }
     }
+
+    // Recalculate the corner widget's compact width when conditional timers
+    // and stream telemetry appear or disappear.
+    if (g_bar && g_menuBar) {
+        g_bar->adjustSize();
+        g_menuBar->updateGeometry();
+    }
 }
 
 void onFrontendEvent(enum obs_frontend_event, void *)
@@ -390,9 +397,8 @@ void obs_module_unload(void)
     if (g_controlsDock)
         g_controlsDock->setVisible(g_controlsDockWasVisible);
 
-    if (g_mainWindow && g_topToolBar) {
-        if (g_menuBar)
-            g_menuBar->setCornerWidget(nullptr, Qt::TopRightCorner);
+    if (g_menuBar && g_bar) {
+        g_menuBar->setCornerWidget(nullptr, Qt::TopRightCorner);
         g_bar->deleteLater();
     }
 
