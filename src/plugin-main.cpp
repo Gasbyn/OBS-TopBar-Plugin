@@ -18,6 +18,7 @@
 #include <QPushButton>
 #include <QSizePolicy>
 #include <QTimer>
+#include <QToolBar>
 #include <QWidget>
 
 #include <algorithm>
@@ -26,7 +27,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.2.3";
+constexpr auto kVersion = "1.2.4";
 
 const QString kIdleButtonStyle = QStringLiteral(
     "QPushButton { color:#E8EDF4; background:#252B35; border:1px solid #424C5A;"
@@ -61,9 +62,8 @@ const QString kRecordTimerStyle = QStringLiteral(
     " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }");
 
 QPointer<QMainWindow> g_mainWindow;
-QPointer<QMenuBar> g_menuBar;
-QPointer<QWidget> g_menuHost;
 QPointer<QWidget> g_bar;
+QPointer<QToolBar> g_topToolBar;
 QPointer<QDockWidget> g_controlsDock;
 QTimer *g_retryTimer = nullptr;
 QTimer *g_updateTimer = nullptr;
@@ -249,48 +249,21 @@ void createTopBar()
     if (!window || !window->menuBar())
         return;
 
-    auto *originalMenuBar = window->menuBar();
-    g_mainWindow = window;
+    // Keep OBS' native QMenuBar completely untouched. The full-width controls
+    // live in a dedicated non-movable toolbar immediately below the menu bar.
+    // This avoids replacing QMainWindow::menuWidget(), which can hide/destroy
+    // OBS menus and interfere with dock layout restoration.
+    auto *topToolBar = new QToolBar(QStringLiteral("Gasbyn TopBar"), window);
+    topToolBar->setObjectName(QStringLiteral("gasbynObsTopToolBar"));
+    topToolBar->setMovable(false);
+    topToolBar->setFloatable(false);
+    topToolBar->setAllowedAreas(Qt::TopToolBarArea);
+    topToolBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    topToolBar->setContentsMargins(0, 0, 0, 0);
+    topToolBar->setStyleSheet(QStringLiteral(
+        "QToolBar#gasbynObsTopToolBar { spacing:0px; padding:0px; border:0px; }"));
 
-    // QMenuBar::setCornerWidget() only allocates the corner widget's sizeHint.
-    // On narrow/portrait displays this squeezes the controls into a tiny corner.
-    // Build a full-width menu host with a replacement QMenuBar on the left and
-    // an expanding controls row on the right. Move the existing menu actions
-    // (and their QMenus) to the replacement before QMainWindow replaces the old
-    // menu widget, so the native OBS menus and their shortcuts remain intact.
-    auto *menuHost = new QWidget(window);
-    menuHost->setObjectName(QStringLiteral("gasbynObsMenuHost"));
-    menuHost->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    auto *hostLayout = new QHBoxLayout(menuHost);
-    hostLayout->setContentsMargins(0, 0, 0, 0);
-    hostLayout->setSpacing(0);
-
-    auto *menuBar = new QMenuBar(menuHost);
-    menuBar->setNativeMenuBar(false);
-    menuBar->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
-    const auto menuActions = originalMenuBar->actions();
-    for (QAction *action : menuActions) {
-        originalMenuBar->removeAction(action);
-        if (QMenu *menu = action->menu()) {
-            menu->setParent(menuBar);
-            menuBar->addMenu(menu);
-        } else {
-            action->setParent(menuBar);
-            menuBar->addAction(action);
-        }
-    }
-
-    for (Qt::Corner corner : {Qt::TopLeftCorner, Qt::TopRightCorner}) {
-        if (QWidget *cornerWidget = originalMenuBar->cornerWidget(corner)) {
-            cornerWidget->setParent(menuBar);
-            menuBar->setCornerWidget(cornerWidget, corner);
-        }
-    }
-
-    g_menuBar = menuBar;
-    hostLayout->addWidget(menuBar, 0);
-
-    auto *bar = new QWidget(menuHost);
+    auto *bar = new QWidget(topToolBar);
     bar->setObjectName(QStringLiteral("gasbynObsTopBar"));
     bar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     bar->setStyleSheet(QStringLiteral(
@@ -356,13 +329,13 @@ void createTopBar()
         updateUi();
     });
 
-    // The control row gets all remaining horizontal space in the menu host.
-    // Expanding buttons distribute themselves instead of being clipped at the edge.
-    hostLayout->addWidget(bar, 1);
-    window->setMenuWidget(menuHost);
-    g_menuHost = menuHost;
+    // Add the full-width controls row without replacing or reparenting the
+    // native OBS menu bar. QMainWindow lays the toolbar out across the top area.
+    topToolBar->addWidget(bar);
+    window->addToolBar(Qt::TopToolBarArea, topToolBar);
+    g_topToolBar = topToolBar;
     g_bar = bar;
-    menuHost->show();
+    topToolBar->show();
     bar->show();
 
     // Hide the original Controls dock to avoid showing duplicate controls.
@@ -421,16 +394,13 @@ void obs_module_unload(void)
     if (g_controlsDock)
         g_controlsDock->setVisible(g_controlsDockWasVisible);
 
-    if (g_mainWindow && g_menuBar && g_menuHost) {
-        // Detach the original menu bar before replacing the wrapper so Qt does
-        // not destroy it with the old host.
-        g_menuBar->setParent(g_mainWindow);
-        g_mainWindow->setMenuWidget(g_menuBar);
-        g_menuHost = nullptr; // QMainWindow owns and deletes the old host.
+    if (g_mainWindow && g_topToolBar) {
+        g_mainWindow->removeToolBar(g_topToolBar);
+        g_topToolBar->deleteLater();
     }
 
     g_bar = nullptr;
-    g_menuBar = nullptr;
+    g_topToolBar = nullptr;
     g_mainWindow = nullptr;
     g_controlsDock = nullptr;
     g_streamButton = nullptr;
