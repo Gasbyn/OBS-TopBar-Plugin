@@ -45,12 +45,12 @@ jobs:
           $nl = [Environment]::NewLine
           $replacement = @(
             'if(dependency STREQUAL obs-studio)'
-            '        file(ARCHIVE_EXTRACT INPUT "\${dependencies_dir}/\${file}" DESTINATION "\${dependencies_dir}")'
-            '        if(NOT EXISTS "\${dependencies_dir}/\${destination}/CMakeLists.txt")'
-            '          file(GLOB _obs_extracted_dirs LIST_DIRECTORIES TRUE "\${dependencies_dir}/*")'
+            '        file(ARCHIVE_EXTRACT INPUT "${dependencies_dir}/${file}" DESTINATION "${dependencies_dir}")'
+            '        if(NOT EXISTS "${dependencies_dir}/${destination}/CMakeLists.txt")'
+            '          file(GLOB _obs_extracted_dirs LIST_DIRECTORIES TRUE "${dependencies_dir}/*")'
             '          foreach(_obs_extracted_dir IN LISTS _obs_extracted_dirs)'
-            '            if(IS_DIRECTORY "\${_obs_extracted_dir}" AND EXISTS "\${_obs_extracted_dir}/CMakeLists.txt")'
-            '              file(COPY "\${_obs_extracted_dir}/" DESTINATION "\${dependencies_dir}/\${destination}")'
+            '            if(IS_DIRECTORY "${_obs_extracted_dir}" AND EXISTS "${_obs_extracted_dir}/CMakeLists.txt")'
+            '              file(COPY "${_obs_extracted_dir}/" DESTINATION "${dependencies_dir}/${destination}")'
             '              break()'
             '            endif()'
             '          endforeach()'
