@@ -28,6 +28,16 @@ jobs:
             throw "OBS plugin template CMake helpers were not copied."
           }
 
+          # The OBS release publishes a source tarball, while the template defaults to a tag ZIP.
+          # Adapt only the expected archive filename; the buildspec SHA-256 validates the official asset.
+          $buildspecCmake = ".\cmake\windows\buildspec.cmake"
+          $cmakeText = Get-Content $buildspecCmake -Raw
+          $cmakeText = $cmakeText.Replace('set(obs-studio_filename "VERSION.zip")', 'set(obs-studio_filename "OBS-Studio-VERSION-Sources.tar.gz")')
+          if ($cmakeText -notmatch 'OBS-Studio-VERSION-Sources.tar.gz') {
+            throw "Could not patch OBS source archive filename in buildspec.cmake."
+          }
+          Set-Content -Path $buildspecCmake -Value $cmakeText -Encoding UTF8
+
       - name: Configure plugin (downloads pinned OBS dependencies)
         run: cmake --preset windows-x64
 
