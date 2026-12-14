@@ -106,7 +106,7 @@ jobs:
           if (-not (Test-Path $modernDll)) { throw "Modern OBS plugin DLL is missing." }
           if (Test-Path (Join-Path $modernPluginRoot "bin")) { throw "Legacy bin folder must not be included in the package." }
 
-          Compress-Archive -Path $modernPluginRoot -DestinationPath (Join-Path $release "Gasbyn-OBS-TopBar-1.2.0-windows-x64.zip") -Force
+          Compress-Archive -Path $modernPluginRoot -DestinationPath (Join-Path $release "Gasbyn-OBS-TopBar-1.2.1-windows-x64.zip") -Force
 
       - name: Install Inno Setup
         shell: pwsh
@@ -121,7 +121,7 @@ jobs:
           $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
           Push-Location "installer"
           try {
-            & $iscc "/DAppVersion=1.2.0" "GasbynTopBar.iss"
+            & $iscc "/DAppVersion=1.2.1" "GasbynTopBar.iss"
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
           }
           finally {
@@ -142,21 +142,23 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
+          tag_name: v1.2.1
           target_commitish: main
-          name: Gasbyn OBS TopBar v1.2.0
+          name: Gasbyn OBS TopBar v1.2.1
           body: |
-            ## Gasbyn OBS TopBar 1.2.0
+            ## Gasbyn OBS TopBar 1.2.1
 
             Windows x64 plugin for OBS Studio 33.0.3+ using the non-legacy OBS 33 plugin layout.
 
             - Adds redesigned Stream, Record and Virtual Cam controls after the native OBS menu.
             - Shows LIVE and REC timers only while the matching output is active.
+            - Shows stream FPS and OBS output dropped-frame count only while streaming, sampled once per second.
             - Uses blue active styling for streaming, red for recording and purple for Virtual Camera.
             - Hides the original Controls dock while the plugin is loaded; restores its previous visibility when the plugin unloads.
             - Uses the OBS 33+ plugin folder layout: DLL directly beside the data folder.
+            - Stream telemetry uses OBS output counters; no extra worker thread or frame hook is installed.
 
             Close OBS Studio before installing the setup executable.
           files: |
-            release/Gasbyn-OBS-TopBar-Setup-1.2.0.exe
-            release/Gasbyn-OBS-TopBar-1.2.0-windows-x64.zip
+            release/Gasbyn-OBS-TopBar-Setup-1.2.1.exe
+            release/Gasbyn-OBS-TopBar-1.2.1-windows-x64.zip
