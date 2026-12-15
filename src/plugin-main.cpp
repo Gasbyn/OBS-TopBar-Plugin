@@ -26,7 +26,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.2.7";
+constexpr auto kVersion = "1.2.8";
 
 const QString kIdleButtonStyle = QStringLiteral(
     "QPushButton { color:#E8EDF4; background:#252B35; border:1px solid #424C5A;"
@@ -152,18 +152,22 @@ void updateUi()
     g_wasStreaming = streaming;
     g_wasRecording = recording;
 
-    // Stream button: neutral while idle, blue while live.
+    // Stream and record buttons remain fixed-width; the adjacent timer slots
+    // are always reserved but visually transparent until their output is active.
     g_streamButton->setText(streaming ? QStringLiteral("■") : QStringLiteral("●"));
     g_streamTimerLabel->setText(streaming ? formatElapsed(g_streamClock, true) : QString());
+    g_streamTimerLabel->setStyleSheet(streaming ? kStreamTimerStyle : QStringLiteral(
+        "QLabel { color:transparent; background:transparent; border:0px; padding:0px; }"));
 
     g_streamButton->setToolTip(streaming
         ? QStringLiteral("Stop the current stream")
         : QStringLiteral("Start streaming"));
     g_streamButton->setStyleSheet(streaming ? kStreamActiveStyle : kIdleButtonStyle);
 
-    // Record button: neutral while idle, red while recording.
     g_recordButton->setText(recording ? QStringLiteral("■") : QStringLiteral("●"));
     g_recordTimerLabel->setText(recording ? formatElapsed(g_recordClock, true) : QString());
+    g_recordTimerLabel->setStyleSheet(recording ? kRecordTimerStyle : QStringLiteral(
+        "QLabel { color:transparent; background:transparent; border:0px; padding:0px; }"));
 
     g_recordButton->setToolTip(recording
         ? QStringLiteral("Stop the current recording")
@@ -204,15 +208,15 @@ void updateUi()
             if (droppedPercent >= 1.0) {
                 g_streamStatsLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FECACA; background:#450A0A; border:1px solid #B91C1C;"
-                    " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
+                    " border-radius:5px; padding:1px 3px; font-size:8px; font-weight:750; }"));
             } else if (droppedPercent >= 0.1) {
                 g_streamStatsLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FED7AA; background:#431407; border:1px solid #C2410C;"
-                    " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
+                    " border-radius:5px; padding:1px 3px; font-size:8px; font-weight:750; }"));
             } else {
                 g_streamStatsLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#BBF7D0; background:#052E16; border:1px solid #15803D;"
-                    " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
+                    " border-radius:5px; padding:1px 3px; font-size:8px; font-weight:750; }"));
             }
         } else {
             g_streamStatsLabel->setText(QStringLiteral("%1 FPS · D--")
