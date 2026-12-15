@@ -283,7 +283,7 @@ void createTopBar()
     g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
     g_recordButton = makeButton(QStringLiteral("● Record"),
         QStringLiteral("Start or stop recording"), bar);
-    g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), 62, bar);
+    g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTime);
