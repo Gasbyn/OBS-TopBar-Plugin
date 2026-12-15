@@ -7,8 +7,6 @@
 
 #include <QApplication>
 #include <QDockWidget>
-#include <QAction>
-#include <QRect>
 #include <QElapsedTimer>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -28,7 +26,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.3.3";
+constexpr auto kVersion = "1.3.4";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#DCE3EC; background:#252B35; border:1px solid #46515F;"
@@ -81,7 +79,6 @@ QElapsedTimer g_recordClock;
 bool g_wasStreaming = false;
 bool g_wasRecording = false;
 bool g_controlsDockWasVisible = false;
-int g_nativeMenuRight = 0;
 
 QString formatElapsed(const QElapsedTimer &timer, bool active)
 {
@@ -131,22 +128,6 @@ void addSeparator(QHBoxLayout *layout, QWidget *parent)
     line->setFixedHeight(15);
     line->setStyleSheet(QStringLiteral("QFrame { color:#46505D; background:#46505D; }"));
     layout->addWidget(line);
-}
-
-void updateTopBarGeometry()
-{
-    if (!g_menuBar || !g_bar)
-        return;
-
-    // Fill the free area after the native menu actions. The leading layout
-    // stretch then pins the complete control cluster to the right edge.
-    // g_nativeMenuRight is measured before installing this corner widget.
-    // Reusing that stable native-menu boundary avoids a feedback loop where
-    // growing the corner widget would otherwise push the menu actions left.
-    const int rightEdge = g_menuBar->contentsRect().right() + 1;
-    const int availableWidth = std::max(0, rightEdge - g_nativeMenuRight - 4);
-    if (availableWidth > 0 && g_bar->width() != availableWidth)
-        g_bar->setFixedWidth(availableWidth);
 }
 
 void updateUi()
@@ -252,12 +233,6 @@ void updateUi()
         g_droppedLabel->setStyleSheet(kStatusLabelStyle);
     }
 
-    g_droppedLabel->setToolTip(QStringLiteral("Dropped frames: count and percentage of total stream frames"));
-    const int droppedTextWidth = g_droppedLabel->fontMetrics().horizontalAdvance(g_droppedLabel->text());
-    g_droppedLabel->setFixedWidth(droppedTextWidth + 8);
-
-    // Re-evaluate the free menu-bar corner area after OBS/window resizes.
-    updateTopBarGeometry();
 }
 
 void onFrontendEvent(enum obs_frontend_event, void *)
@@ -279,24 +254,14 @@ void createTopBar()
     auto *menuBar = window->menuBar();
     g_menuBar = menuBar;
 
-    // Capture the right edge of OBS' native menu row before adding our corner
-    // widget. This remains the stable left boundary of the available right side.
-    g_nativeMenuRight = menuBar->contentsRect().left();
-    for (QAction *action : menuBar->actions()) {
-        const QRect rect = menuBar->actionGeometry(action);
-        if (rect.isValid() && !rect.isEmpty())
-            g_nativeMenuRight = std::max(g_nativeMenuRight, rect.right() + 1);
-    }
-
     auto *bar = new QWidget(menuBar);
     bar->setObjectName(QStringLiteral("gasbynObsTopBar"));
-    bar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    bar->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     bar->setStyleSheet(QStringLiteral("QWidget#gasbynObsTopBar { background:transparent; }"));
 
     auto *layout = new QHBoxLayout(bar);
-    layout->setContentsMargins(5, 0, 5, 0);
-    layout->setSpacing(4);
-    layout->addStretch(1);
+    layout->setContentsMargins(4, 0, 4, 0);
+    layout->setSpacing(2);
 
     // Keep Virtual Cam as the separate auxiliary control.
     g_virtualCamButton = makeButton(QStringLiteral("◉ Virtual Cam"),
@@ -319,7 +284,7 @@ void createTopBar()
     layout->addWidget(g_recordTime);
     addSeparator(layout, bar);
 
-    g_droppedLabel = makeStatusLabel(QStringLiteral("DROP: --"), 112, bar);
+    g_droppedLabel = makeStatusLabel(QStringLiteral("DROP: --"), 128, bar);
     g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), 58, bar);
     g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), 82, bar, Qt::AlignRight);
     layout->addWidget(g_droppedLabel);
@@ -358,9 +323,8 @@ void createTopBar()
     g_bar = bar;
     bar->show();
     bar->adjustSize();
-    bar->setFixedHeight(bar->sizeHint().height());
+    bar->setFixedSize(bar->sizeHint());
     menuBar->updateGeometry();
-    QTimer::singleShot(0, bar, updateTopBarGeometry);
 
     g_controlsDock = window->findChild<QDockWidget *>(QStringLiteral("controlsDock"));
     if (g_controlsDock) {
@@ -430,7 +394,6 @@ void obs_module_unload(void)
 
     g_bar = nullptr;
     g_menuBar = nullptr;
-    g_nativeMenuRight = 0;
     g_mainWindow = nullptr;
     g_controlsDock = nullptr;
     g_streamButton = nullptr;
