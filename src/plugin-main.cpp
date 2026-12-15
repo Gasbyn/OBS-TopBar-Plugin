@@ -26,7 +26,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.2.9";
+constexpr auto kVersion = "1.3.0";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#DCE3EC; background:#252B35; border:1px solid #46515F;"
@@ -55,6 +55,18 @@ const QString kButtonCamActive = QStringLiteral(
 const QString kStatusLabelStyle = QStringLiteral(
     "QLabel { color:#C8D0DA; background:transparent; border:0px;"
     " padding:0px 2px; font-size:9px; font-weight:500; }");
+
+const QString kStatusBadgeIdle = QStringLiteral(
+    "QLabel { color:#9CA3AF; background:#252B35; border:1px solid #46515F;"
+    " border-radius:4px; padding:0px 4px; font-size:8px; font-weight:750; }");
+
+const QString kStreamBadgeActive = QStringLiteral(
+    "QLabel { color:#86EFAC; background:#052E16; border:1px solid #166534;"
+    " border-radius:4px; padding:0px 4px; font-size:8px; font-weight:800; }");
+
+const QString kRecordBadgeActive = QStringLiteral(
+    "QLabel { color:#FCA5A5; background:#450A0A; border:1px solid #991B1B;"
+    " border-radius:4px; padding:0px 4px; font-size:8px; font-weight:800; }");
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QWidget> g_bar;
@@ -175,16 +187,14 @@ void updateUi()
 
     // OBS-style status strip: stream icon/time, record icon/time, CPU, FPS.
     // Time fields always retain their width and show 00:00:00 when inactive.
-    g_streamIcon->setText(QStringLiteral("▂▄▆█"));
-    g_streamIcon->setStyleSheet(streaming
-        ? QStringLiteral("QLabel { color:#22C55E; font-size:11px; font-weight:800; }")
-        : QStringLiteral("QLabel { color:#737D8A; font-size:11px; font-weight:800; }"));
+    // Clear text badges make the two timers unambiguous. The old equalizer-like
+    // glyph looked like a performance graph, not a streaming indicator.
+    g_streamIcon->setText(QStringLiteral("● LIVE"));
+    g_streamIcon->setStyleSheet(streaming ? kStreamBadgeActive : kStatusBadgeIdle);
     g_streamTime->setText(formatElapsed(g_streamClock, streaming));
 
-    g_recordIcon->setText(QStringLiteral("●"));
-    g_recordIcon->setStyleSheet(recording
-        ? QStringLiteral("QLabel { color:#EF4444; font-size:12px; font-weight:800; }")
-        : QStringLiteral("QLabel { color:#737D8A; font-size:12px; font-weight:800; }"));
+    g_recordIcon->setText(QStringLiteral("● REC"));
+    g_recordIcon->setStyleSheet(recording ? kRecordBadgeActive : kStatusBadgeIdle);
     g_recordTime->setText(formatElapsed(g_recordClock, recording));
 
     // Query OBS' lightweight CPU sampler once per second, matching its native
@@ -202,9 +212,10 @@ void updateUi()
     const double targetFps = (hasVideoInfo && videoInfo.fps_den != 0)
         ? static_cast<double>(videoInfo.fps_num) / static_cast<double>(videoInfo.fps_den)
         : 0.0;
+    // Integer display avoids noisy decimal updates; sampling remains once per second.
     g_fpsLabel->setText(QStringLiteral("%1 / %2 FPS")
-        .arg(currentFps, 0, 'f', 2)
-        .arg(targetFps, 0, 'f', 2));
+        .arg(currentFps, 0, 'f', 0)
+        .arg(targetFps, 0, 'f', 0));
 
     // The dropped-frame figure belongs to the stream output and is displayed
     // only while streaming. Its fixed slot prevents any layout shift.
@@ -282,12 +293,12 @@ void createTopBar()
     addSeparator(layout, bar);
 
     // Right: native-OBS-style status items, kept compact and aligned.
-    g_streamIcon = makeStatusLabel(QStringLiteral("▂▄▆█"), 24, bar);
+    g_streamIcon = makeStatusLabel(QStringLiteral("● LIVE"), 48, bar);
     g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), 66, bar);
-    g_recordIcon = makeStatusLabel(QStringLiteral("●"), 14, bar);
+    g_recordIcon = makeStatusLabel(QStringLiteral("● REC"), 42, bar);
     g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), 66, bar);
     g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), 62, bar);
-    g_fpsLabel = makeStatusLabel(QStringLiteral("60.00 / 60.00 FPS"), 116, bar);
+    g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), 82, bar);
     g_droppedLabel = makeStatusLabel(QString(), 64, bar);
 
     layout->addWidget(g_streamIcon);
