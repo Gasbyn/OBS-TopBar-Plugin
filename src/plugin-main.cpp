@@ -7,6 +7,8 @@
 
 #include <QApplication>
 #include <QDockWidget>
+#include <QAction>
+#include <QRect>
 #include <QElapsedTimer>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -26,7 +28,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.3.2";
+constexpr auto kVersion = "1.3.3";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#DCE3EC; background:#252B35; border:1px solid #46515F;"
@@ -70,6 +72,7 @@ QPushButton *g_virtualCamButton = nullptr;
 
 QLabel *g_streamTime = nullptr;
 QLabel *g_recordTime = nullptr;
+QLabel *g_droppedLabel = nullptr;
 QLabel *g_cpuLabel = nullptr;
 QLabel *g_fpsLabel = nullptr;
 
@@ -127,6 +130,26 @@ void addSeparator(QHBoxLayout *layout, QWidget *parent)
     line->setFixedHeight(15);
     line->setStyleSheet(QStringLiteral("QFrame { color:#46505D; background:#46505D; }"));
     layout->addWidget(line);
+}
+
+void updateTopBarGeometry()
+{
+    if (!g_menuBar || !g_bar)
+        return;
+
+    // Fill the free area after the native menu actions. The leading layout
+    // stretch then pins the complete control cluster to the right edge.
+    int lastMenuRight = g_menuBar->contentsRect().left();
+    for (QAction *action : g_menuBar->actions()) {
+        const QRect rect = g_menuBar->actionGeometry(action);
+        if (rect.isValid() && !rect.isEmpty())
+            lastMenuRight = std::max(lastMenuRight, rect.right() + 1);
+    }
+
+    const int rightEdge = g_menuBar->contentsRect().right() + 1;
+    const int availableWidth = std::max(0, rightEdge - lastMenuRight - 2);
+    if (availableWidth > 0 && g_bar->width() != availableWidth)
+        g_bar->setFixedWidth(availableWidth);
 }
 
 void updateUi()
@@ -188,53 +211,52 @@ void updateUi()
     const double targetFps = (hasVideoInfo && videoInfo.fps_den != 0)
         ? static_cast<double>(videoInfo.fps_num) / static_cast<double>(videoInfo.fps_den)
         : 0.0;
-    // Integer display avoids noisy decimal updates; sampling remains once per second.
-    const QString fpsText = QStringLiteral("%1 / %2 FPS")
-        .arg(currentFps, 0, 'f', 0)
-        .arg(targetFps, 0, 'f', 0);
 
-    // Keep FPS as the final item at the right edge. When streaming, append the
-    // dropped-frame counter to the same label instead of reserving an empty
-    // trailing DROP column that leaves a visible gap at the OBS window edge.
+    // FPS remains a separate compact field at the far-right end.
+    g_fpsLabel->setText(QStringLiteral("%1 / %2 FPS")
+        .arg(currentFps, 0, 'f', 0)
+        .arg(targetFps, 0, 'f', 0));
+    g_fpsLabel->setStyleSheet(kStatusLabelStyle);
+
+    // Dedicated dropped-frame field: count and percentage of total output
+    // frames. It stays in the requested position and shows -- when not streaming.
     if (streaming) {
         OBSOutputAutoRelease streamOutput = obs_frontend_get_streaming_output();
         if (streamOutput) {
-            const int droppedFrames = std::max(0, obs_output_get_frames_dropped(streamOutput));
-            const int totalFrames = std::max(0, obs_output_get_total_frames(streamOutput));
+            const uint64_t droppedFrames = obs_output_get_frames_dropped(streamOutput);
+            const uint64_t totalFrames = obs_output_get_total_frames(streamOutput);
             const double droppedPercent = totalFrames > 0
                 ? (static_cast<double>(droppedFrames) / static_cast<double>(totalFrames)) * 100.0
                 : 0.0;
 
-            g_fpsLabel->setText(fpsText + QStringLiteral("  ·  DROP %1").arg(droppedFrames));
+            g_droppedLabel->setText(QStringLiteral("DROP: %1 (%2%)")
+                .arg(static_cast<qulonglong>(droppedFrames))
+                .arg(droppedPercent, 0, 'f', 1));
+
             if (droppedPercent >= 1.0) {
-                g_fpsLabel->setStyleSheet(QStringLiteral(
+                g_droppedLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FCA5A5; background:transparent; border:0px;"
                     " padding:0px 2px; font-size:9px; font-weight:750; }"));
             } else if (droppedPercent >= 0.1) {
-                g_fpsLabel->setStyleSheet(QStringLiteral(
+                g_droppedLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FDBA74; background:transparent; border:0px;"
                     " padding:0px 2px; font-size:9px; font-weight:750; }"));
             } else {
-                g_fpsLabel->setStyleSheet(QStringLiteral(
+                g_droppedLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#86EFAC; background:transparent; border:0px;"
                     " padding:0px 2px; font-size:9px; font-weight:750; }"));
             }
         } else {
-            g_fpsLabel->setText(fpsText + QStringLiteral("  ·  DROP --"));
-            g_fpsLabel->setStyleSheet(kStatusLabelStyle);
+            g_droppedLabel->setText(QStringLiteral("DROP: --"));
+            g_droppedLabel->setStyleSheet(kStatusLabelStyle);
         }
     } else {
-        g_fpsLabel->setText(fpsText);
-        g_fpsLabel->setStyleSheet(kStatusLabelStyle);
+        g_droppedLabel->setText(QStringLiteral("DROP: --"));
+        g_droppedLabel->setStyleSheet(kStatusLabelStyle);
     }
 
-    // The FPS label sits at the far-right end of the QMenuBar corner widget.
-    // Size it to its actual text instead of reserving 150 px, which created a
-    // large empty gap between CPU and FPS. The corner widget itself remains
-    // anchored to Qt::TopRightCorner, so the complete control group hugs OBS'
-    // right edge while the CPU/FPS pair stays compact.
-    const int fpsTextWidth = g_fpsLabel->fontMetrics().horizontalAdvance(g_fpsLabel->text());
-    g_fpsLabel->setFixedWidth(fpsTextWidth + 8);
+    // Re-evaluate the free menu-bar corner area after OBS/window resizes.
+    updateTopBarGeometry();
 }
 
 void onFrontendEvent(enum obs_frontend_event, void *)
@@ -258,26 +280,27 @@ void createTopBar()
 
     auto *bar = new QWidget(menuBar);
     bar->setObjectName(QStringLiteral("gasbynObsTopBar"));
-    bar->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    bar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     bar->setStyleSheet(QStringLiteral("QWidget#gasbynObsTopBar { background:transparent; }"));
 
     auto *layout = new QHBoxLayout(bar);
     layout->setContentsMargins(5, 0, 5, 0);
     layout->setSpacing(4);
+    layout->addStretch(1);
 
     // Keep Virtual Cam as the separate auxiliary control.
     g_virtualCamButton = makeButton(QStringLiteral("◉ Virtual Cam"),
-        QStringLiteral("Start or stop the OBS virtual camera"), 96, bar);
+        QStringLiteral("Start or stop the OBS virtual camera"), 90, bar);
     layout->addWidget(g_virtualCamButton);
     addSeparator(layout, bar);
 
     // Stream and Record buttons take the old LIVE and REC status badge positions.
     g_streamButton = makeButton(QStringLiteral("● Stream"),
-        QStringLiteral("Start or stop streaming"), 82, bar);
-    g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), 66, bar);
+        QStringLiteral("Start or stop streaming"), 74, bar);
+    g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), 62, bar);
     g_recordButton = makeButton(QStringLiteral("● Record"),
-        QStringLiteral("Start or stop recording"), 88, bar);
-    g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), 66, bar);
+        QStringLiteral("Start or stop recording"), 78, bar);
+    g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), 62, bar);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTime);
@@ -286,8 +309,11 @@ void createTopBar()
     layout->addWidget(g_recordTime);
     addSeparator(layout, bar);
 
-    g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), 62, bar);
+    g_droppedLabel = makeStatusLabel(QStringLiteral("DROP: --"), 112, bar);
+    g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), 58, bar);
     g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), 82, bar, Qt::AlignRight);
+    layout->addWidget(g_droppedLabel);
+    addSeparator(layout, bar);
     layout->addWidget(g_cpuLabel);
     addSeparator(layout, bar);
     layout->addWidget(g_fpsLabel);
@@ -322,8 +348,9 @@ void createTopBar()
     g_bar = bar;
     bar->show();
     bar->adjustSize();
-    bar->setFixedSize(bar->sizeHint());
+    bar->setFixedHeight(bar->sizeHint().height());
     menuBar->updateGeometry();
+    QTimer::singleShot(0, bar, updateTopBarGeometry);
 
     g_controlsDock = window->findChild<QDockWidget *>(QStringLiteral("controlsDock"));
     if (g_controlsDock) {
@@ -400,6 +427,7 @@ void obs_module_unload(void)
     g_virtualCamButton = nullptr;
     g_streamTime = nullptr;
     g_recordTime = nullptr;
+    g_droppedLabel = nullptr;
     g_cpuLabel = nullptr;
     g_fpsLabel = nullptr;
 
