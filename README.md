@@ -1,17 +1,17 @@
-# Gasbyn OBS TopBar 1.3.3
+# Gasbyn OBS TopBar 1.3.4
 
 Vlastní plugin pro **OBS Studio 33.0.3 (Windows x64)**. Přidává kompaktní ovládání do stejného horního řádku, ve kterém jsou nativní menu OBS:
 
 `File | Edit | View | Docks | Profile | Scene Collection | Tools | Help | Virtual Cam | Stream | 00:00:00 | Record | 00:00:00 | DROP: 0 (0.0%) | CPU | 60 / 60 FPS`
 
-Nejde o další dock. Plugin vloží Qt widget přímo do OBS `QMenuBar`, za vestavěné položky menu. Kontejner vyplní volný prostor za nativními menu a vnitřní ovládací prvky jsou zarovnané doprava k pravému okraji OBS.
+Nejde o další dock. Plugin vloží kompaktní Qt widget přímo do pravého horního rohu OBS `QMenuBar` přes `setCornerWidget(..., Qt::TopRightCorner)`. Widget má pevnou šířku podle skutečných prvků; neroztahuje se přes celé volné místo, takže všechny hodnoty zůstávají uvnitř okna OBS.
 
 ## Funkce
 
 - **Stream** – tlačítko start/stop umístěné na místě původního LIVE indikátoru; v aktivním stavu je modré a zobrazuje `■ LIVE`.
 - **Record** – tlačítko start/stop umístěné na místě původního REC indikátoru; v aktivním stavu je červené a zobrazuje `■ REC`.
 - **Virtual Cam** – tlačítko zapnutí/vypnutí s fialovým aktivním stavem.
-- **Pořadí prvků** – `Virtual Cam | Stream + čas | Record + čas | Dropped Frames (počet a %) | CPU | FPS`.
+- **Pořadí prvků** – `Virtual Cam | Stream + čas | Record + čas | Dropped Frames (počet a %) | CPU | FPS`; celý blok je připnutý k pravému okraji horního menu a má pevnou šířku podle obsahu.
 - **Dropped Frames** – samostatný údaj `DROP: 0 (0.0%)`, který zobrazuje počet vynechaných snímků a jejich procento z celkového počtu snímků streamu; mimo stream ukazuje `DROP: --`.
 - **Časovače** – pevná šířka; mimo aktivitu ukazují `00:00:00`, při streamu/nahrávání počítají čas.
 - **FPS** – zobrazuje celá čísla (např. `45 / 60 FPS`) bez desetinných míst.
@@ -26,19 +26,19 @@ Replay a Studio Mode ovládání byla z horní lišty odstraněna. Původní spo
 - OBS Studio 33.0.3
 - Qt 6 / OBS Frontend API
 
-Verze **1.3.3** vyplňuje celý volný prostor horní lišty za nativními menu a zarovnává ovládací skupinu k pravému okraji OBS. Vrací samostatný ukazatel Dropped Frames s počtem a procentem a automaticky přizpůsobuje jeho šířku, aby se text neořezával. Pořadí prvků je Virtual Cam, Stream s časem, Record s časem, Dropped Frames, CPU a FPS. Zachovává barevné aktivní stavy, jedn sekundový refresh a instalační strukturu OBS 33+.
+Verze **1.3.4** opravuje ořezávání pravé části lišty: odstraňuje roztahování widgetu na celou volnou šířku a místo toho používá kompaktní widget s pevnou šířkou připnutý k pravému rohu OBS menu. Pořadí prvků je Virtual Cam, Stream s časem, Record s časem, Dropped Frames (počet a %), CPU a FPS. Všechny položky mají zůstat uvnitř okna OBS.
 
 ## Stažení a instalace
 
 Po úspěšném GitHub Actions buildu otevři [Releases](https://github.com/Gasbyn/OBS-TopBar-Plugin/releases) a stáhni:
 
-- `Gasbyn-OBS-TopBar-Setup-1.3.3.exe` – doporučený instalátor.
-- `Gasbyn-OBS-TopBar-1.3.3-windows-x64.zip` – ruční plugin balíček.
+- `Gasbyn-OBS-TopBar-Setup-1.3.4.exe` – doporučený instalátor.
+- `Gasbyn-OBS-TopBar-1.3.4-windows-x64.zip` – ruční plugin balíček.
 
 Instalace:
 
 1. Úplně zavři OBS Studio.
-2. Spusť `Gasbyn-OBS-TopBar-Setup-1.3.3.exe` (vyžaduje oprávnění správce).
+2. Spusť `Gasbyn-OBS-TopBar-Setup-1.3.4.exe` (vyžaduje oprávnění správce).
 3. Nech výchozí instalační cestu, pokud nepoužíváš portable OBS.
 4. Spusť OBS Studio 33.0.3.
 5. Ověř v OBS logu zprávu `[Gasbyn OBS TopBar] Top menu controls created`.
@@ -68,7 +68,7 @@ Workflow je v `.github/workflows/build-windows.yml`:
 - lze jej spustit ručně v záložce **Actions → Build Windows Installer → Run workflow**;
 - sestaví plugin pro Windows x64 na GitHub-hosted runneru;
 - vytvoří instalátor přes Inno Setup a samostatný ZIP pluginu;
-- po úspěšném buildu publikuje GitHub Release `v1.3.3`.
+- po úspěšném buildu publikuje GitHub Release `v1.3.4`.
 
 Pro sestavení workflow stáhne CMake helpery z oficiálního OBS Plugin Template na připnutém commitu. Verze OBS a závislostí jsou uvedeny v `buildspec.json`.
 
