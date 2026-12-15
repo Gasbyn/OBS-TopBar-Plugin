@@ -26,7 +26,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.3.1";
+constexpr auto kVersion = "1.3.2";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#DCE3EC; background:#252B35; border:1px solid #46515F;"
@@ -227,6 +227,14 @@ void updateUi()
         g_fpsLabel->setText(fpsText);
         g_fpsLabel->setStyleSheet(kStatusLabelStyle);
     }
+
+    // The FPS label sits at the far-right end of the QMenuBar corner widget.
+    // Size it to its actual text instead of reserving 150 px, which created a
+    // large empty gap between CPU and FPS. The corner widget itself remains
+    // anchored to Qt::TopRightCorner, so the complete control group hugs OBS'
+    // right edge while the CPU/FPS pair stays compact.
+    const int fpsTextWidth = g_fpsLabel->fontMetrics().horizontalAdvance(g_fpsLabel->text());
+    g_fpsLabel->setFixedWidth(fpsTextWidth + 8);
 }
 
 void onFrontendEvent(enum obs_frontend_event, void *)
@@ -279,7 +287,7 @@ void createTopBar()
     addSeparator(layout, bar);
 
     g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), 62, bar);
-    g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), 150, bar, Qt::AlignRight);
+    g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), 82, bar, Qt::AlignRight);
     layout->addWidget(g_cpuLabel);
     addSeparator(layout, bar);
     layout->addWidget(g_fpsLabel);
@@ -308,8 +316,8 @@ void createTopBar()
         updateUi();
     });
 
-    // Keep the native OBS menu intact; place one compact, fixed-width group
-    // immediately to the right of Help on the same row.
+    // Keep the native OBS menu intact; Qt anchors this compact control group
+    // to the far-right corner of the menu bar, immediately after the native menus.
     menuBar->setCornerWidget(bar, Qt::TopRightCorner);
     g_bar = bar;
     bar->show();
