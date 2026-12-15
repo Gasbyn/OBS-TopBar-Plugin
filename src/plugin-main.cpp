@@ -26,17 +26,17 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.3.4";
+constexpr auto kVersion = "1.3.5";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#DCE3EC; background:#252B35; border:1px solid #46515F;"
-    " border-radius:5px; padding:2px 7px; font-size:9px; font-weight:650; }"
+    " border-radius:5px; padding:2px 4px; font-size:9px; font-weight:650; }"
     "QPushButton:hover { color:#FFFFFF; background:#343E4B; border-color:#718096; }"
     "QPushButton:pressed { background:#171C24; }");
 
 const QString kButtonStreamActive = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#2563EB; border:1px solid #3B82F6;"
-    " border-radius:5px; padding:2px 7px; font-size:9px; font-weight:750; }"
+    " border-radius:5px; padding:2px 4px; font-size:9px; font-weight:750; }"
     "QPushButton:hover { background:#1D4ED8; border-color:#60A5FA; }"
     "QPushButton:pressed { background:#1E40AF; }");
 
@@ -54,7 +54,7 @@ const QString kButtonCamActive = QStringLiteral(
 
 const QString kStatusLabelStyle = QStringLiteral(
     "QLabel { color:#C8D0DA; background:transparent; border:0px;"
-    " padding:0px 2px; font-size:9px; font-weight:500; }");
+    " padding:0px 1px; font-size:9px; font-weight:500; }");
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QWidget> g_bar;
@@ -97,23 +97,27 @@ QString formatElapsed(const QElapsedTimer &timer, bool active)
 }
 
 QPushButton *makeButton(const QString &text, const QString &tooltip,
-                        int width, QWidget *parent)
+                        QWidget *parent)
 {
     auto *button = new QPushButton(text, parent);
     button->setToolTip(tooltip);
     button->setCursor(Qt::PointingHandCursor);
     button->setFocusPolicy(Qt::NoFocus);
-    button->setFixedSize(width, 24);
+    button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    button->setFixedHeight(24);
     button->setStyleSheet(kButtonIdle);
     return button;
 }
 
-QLabel *makeStatusLabel(const QString &text, int width, QWidget *parent,
+QLabel *makeStatusLabel(const QString &text, QWidget *parent,
                         Qt::Alignment alignment = Qt::AlignCenter)
 {
     auto *label = new QLabel(text, parent);
     label->setAlignment(alignment | Qt::AlignVCenter);
-    label->setFixedSize(width, 24);
+    label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    label->setFixedHeight(24);
+    label->setMinimumWidth(0);
+    label->adjustSize();
     label->setStyleSheet(kStatusLabelStyle);
     label->setToolTip(QString());
     return label;
@@ -214,7 +218,7 @@ void updateUi()
             if (droppedPercent >= 1.0) {
                 g_droppedLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FCA5A5; background:transparent; border:0px;"
-                    " padding:0px 2px; font-size:9px; font-weight:750; }"));
+                    " padding:0px 1px; font-size:9px; font-weight:750; }"));
             } else if (droppedPercent >= 0.1) {
                 g_droppedLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FDBA74; background:transparent; border:0px;"
@@ -233,6 +237,10 @@ void updateUi()
         g_droppedLabel->setStyleSheet(kStatusLabelStyle);
     }
 
+    // Every control and status field uses its content size. Recalculate the
+    // corner widget after text updates so only necessary width is occupied.
+    g_bar->adjustSize();
+    g_bar->setFixedSize(g_bar->sizeHint());
 }
 
 void onFrontendEvent(enum obs_frontend_event, void *)
@@ -260,21 +268,21 @@ void createTopBar()
     bar->setStyleSheet(QStringLiteral("QWidget#gasbynObsTopBar { background:transparent; }"));
 
     auto *layout = new QHBoxLayout(bar);
-    layout->setContentsMargins(4, 0, 4, 0);
-    layout->setSpacing(2);
+    layout->setContentsMargins(2, 0, 2, 0);
+    layout->setSpacing(1);
 
     // Keep Virtual Cam as the separate auxiliary control.
     g_virtualCamButton = makeButton(QStringLiteral("◉ Virtual Cam"),
-        QStringLiteral("Start or stop the OBS virtual camera"), 90, bar);
+        QStringLiteral("Start or stop the OBS virtual camera"), bar);
     layout->addWidget(g_virtualCamButton);
     addSeparator(layout, bar);
 
     // Stream and Record buttons take the old LIVE and REC status badge positions.
     g_streamButton = makeButton(QStringLiteral("● Stream"),
-        QStringLiteral("Start or stop streaming"), 74, bar);
-    g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), 62, bar);
+        QStringLiteral("Start or stop streaming"), bar);
+    g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
     g_recordButton = makeButton(QStringLiteral("● Record"),
-        QStringLiteral("Start or stop recording"), 78, bar);
+        QStringLiteral("Start or stop recording"), bar);
     g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), 62, bar);
 
     layout->addWidget(g_streamButton);
@@ -284,9 +292,9 @@ void createTopBar()
     layout->addWidget(g_recordTime);
     addSeparator(layout, bar);
 
-    g_droppedLabel = makeStatusLabel(QStringLiteral("DROP: --"), 128, bar);
-    g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), 58, bar);
-    g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), 82, bar, Qt::AlignRight);
+    g_droppedLabel = makeStatusLabel(QStringLiteral("DROP: --"), bar);
+    g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), bar);
+    g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), bar, Qt::AlignRight);
     layout->addWidget(g_droppedLabel);
     addSeparator(layout, bar);
     layout->addWidget(g_cpuLabel);
@@ -322,6 +330,7 @@ void createTopBar()
     menuBar->setCornerWidget(bar, Qt::TopRightCorner);
     g_bar = bar;
     bar->show();
+    bar->adjustSize();
     bar->adjustSize();
     bar->setFixedSize(bar->sizeHint());
     menuBar->updateGeometry();
