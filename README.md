@@ -1,4 +1,4 @@
-# Gasbyn OBS TopBar 1.2.7
+# Gasbyn OBS TopBar 1.2.8
 
 Vlastní plugin pro **OBS Studio 33.0.3 (Windows x64)**. Přidává kompaktní ovládání do stejného horního řádku, ve kterém jsou nativní menu OBS:
 
@@ -27,19 +27,19 @@ Ovládací prvky jsou kompaktní, mají pevné šířky a vyhrazená místa pro 
 - OBS Studio 33.0.3
 - Qt 6 / OBS Frontend API
 
-Verze **1.2.7** přináší přepracovaný vzhled horní lišty, barevné aktivní stavy a podmíněné časovače. Zachovává instalační strukturu pro OBS 33+: DLL je umístěna přímo v kořenové složce pluginu vedle `data`.
+Verze **1.2.8** přináší přepracovaný vzhled horní lišty, barevné aktivní stavy a podmíněné časovače. Zachovává instalační strukturu pro OBS 33+: DLL je umístěna přímo v kořenové složce pluginu vedle `data`.
 
 ## Stažení a instalace
 
 Po úspěšném GitHub Actions buildu otevři [Releases](https://github.com/Gasbyn/OBS-TopBar-Plugin/releases) a stáhni:
 
-- `Gasbyn-OBS-TopBar-Setup-1.2.7.exe` – doporučený instalátor.
-- `Gasbyn-OBS-TopBar-1.2.7-windows-x64.zip` – ruční plugin balíček.
+- `Gasbyn-OBS-TopBar-Setup-1.2.8.exe` – doporučený instalátor.
+- `Gasbyn-OBS-TopBar-1.2.8-windows-x64.zip` – ruční plugin balíček.
 
 Instalace:
 
 1. Úplně zavři OBS Studio.
-2. Spusť `Gasbyn-OBS-TopBar-Setup-1.2.7.exe` (vyžaduje oprávnění správce).
+2. Spusť `Gasbyn-OBS-TopBar-Setup-1.2.8.exe` (vyžaduje oprávnění správce).
 3. Nech výchozí instalační cestu, pokud nepoužíváš portable OBS.
 4. Spusť OBS Studio 33.0.3.
 5. Ověř v OBS logu zprávu `[Gasbyn OBS TopBar] Top menu controls created`.
@@ -69,7 +69,7 @@ Workflow je v `.github/workflows/build-windows.yml`:
 - lze jej spustit ručně v záložce **Actions → Build Windows Installer → Run workflow**;
 - sestaví plugin pro Windows x64 na GitHub-hosted runneru;
 - vytvoří instalátor přes Inno Setup a samostatný ZIP pluginu;
-- po úspěšném buildu publikuje GitHub Release `v1.2.7`.
+- po úspěšném buildu publikuje GitHub Release `v1.2.8`.
 
 Pro sestavení workflow stáhne CMake helpery z oficiálního OBS Plugin Template na připnutém commitu. Verze OBS a závislostí jsou uvedeny v `buildspec.json`.
 
