@@ -178,9 +178,9 @@ void updateUi()
     g_virtualCamButton->setStyleSheet(
         virtualCamActive ? kVirtualCamActiveStyle : kIdleButtonStyle);
 
-    // Stream-only telemetry. This uses OBS' own output counters and is sampled
-    // by the single 1-second UI timer. No extra threads, encoders or frame hooks.
-    g_streamStatsLabel->setVisible(streaming);
+    // Stream-only telemetry. The slot stays reserved even while idle, so the
+    // menu corner widget never changes width when a stream starts or stops.
+    // Counters are read only while streaming, once per second.
     if (streaming) {
         struct obs_video_info videoInfo = {};
         const bool hasVideoInfo = obs_get_video_info(&videoInfo);
@@ -220,16 +220,12 @@ void updateUi()
             g_streamStatsLabel->setText(QStringLiteral("FPS %1  ·  DROP --")
                 .arg(currentFps, 0, 'f', 1));
         }
-    }
-
-    // Recalculate the corner widget's compact width when conditional timers
-    // and stream telemetry appear or disappear.
-    if (g_bar && g_menuBar) {
-        // Keep a deterministic, single-row footprint. The buttons retain fixed
-        // widths when their text changes from idle to active timers.
-        g_bar->adjustSize();
-        g_bar->setFixedSize(g_bar->sizeHint());
-        g_menuBar->updateGeometry();
+    } else {
+        // Keep the reserved stats slot invisible without removing it from the
+        // layout. This prevents a width jump when streaming is toggled.
+        g_streamStatsLabel->setText(QString());
+        g_streamStatsLabel->setStyleSheet(QStringLiteral(
+            "QLabel { background:transparent; border:0px; padding:0px; }"));
     }
 }
 
@@ -278,7 +274,7 @@ void createTopBar()
     g_streamStatsLabel->setStyleSheet(QStringLiteral(
         "QLabel { color:#BBF7D0; background:#052E16; border:1px solid #15803D;"
         " border-radius:7px; padding:4px 8px; font-size:9px; font-weight:750; }"));
-    g_streamStatsLabel->setVisible(false);
+    g_streamStatsLabel->setVisible(true);
     g_streamStatsLabel->setToolTip(QStringLiteral(
         "Live FPS and dropped frames from the OBS streaming output. Updated once per second."));
 
