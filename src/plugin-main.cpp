@@ -26,7 +26,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.3.0";
+constexpr auto kVersion = "1.3.1";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#DCE3EC; background:#252B35; border:1px solid #46515F;"
@@ -56,18 +56,6 @@ const QString kStatusLabelStyle = QStringLiteral(
     "QLabel { color:#C8D0DA; background:transparent; border:0px;"
     " padding:0px 2px; font-size:9px; font-weight:500; }");
 
-const QString kStatusBadgeIdle = QStringLiteral(
-    "QLabel { color:#9CA3AF; background:#252B35; border:1px solid #46515F;"
-    " border-radius:4px; padding:0px 4px; font-size:8px; font-weight:750; }");
-
-const QString kStreamBadgeActive = QStringLiteral(
-    "QLabel { color:#86EFAC; background:#052E16; border:1px solid #166534;"
-    " border-radius:4px; padding:0px 4px; font-size:8px; font-weight:800; }");
-
-const QString kRecordBadgeActive = QStringLiteral(
-    "QLabel { color:#FCA5A5; background:#450A0A; border:1px solid #991B1B;"
-    " border-radius:4px; padding:0px 4px; font-size:8px; font-weight:800; }");
-
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QWidget> g_bar;
 QPointer<QMenuBar> g_menuBar;
@@ -80,13 +68,10 @@ QPushButton *g_streamButton = nullptr;
 QPushButton *g_recordButton = nullptr;
 QPushButton *g_virtualCamButton = nullptr;
 
-QLabel *g_streamIcon = nullptr;
 QLabel *g_streamTime = nullptr;
-QLabel *g_recordIcon = nullptr;
 QLabel *g_recordTime = nullptr;
 QLabel *g_cpuLabel = nullptr;
 QLabel *g_fpsLabel = nullptr;
-QLabel *g_droppedLabel = nullptr;
 
 QElapsedTimer g_streamClock;
 QElapsedTimer g_recordClock;
@@ -166,36 +151,27 @@ void updateUi()
     g_wasStreaming = streaming;
     g_wasRecording = recording;
 
-    // Attractive, labelled controls with clear active colors.
+    // Stream and Record controls now occupy the former LIVE/REC badge positions.
+    // Their button captions and colors show the current state; timers stay adjacent.
     g_streamButton->setText(streaming ? QStringLiteral("■ LIVE")
                                       : QStringLiteral("● Stream"));
     g_streamButton->setToolTip(streaming ? QStringLiteral("Stop streaming")
                                          : QStringLiteral("Start streaming"));
     g_streamButton->setStyleSheet(streaming ? kButtonStreamActive : kButtonIdle);
+    g_streamTime->setText(formatElapsed(g_streamClock, streaming));
 
     g_recordButton->setText(recording ? QStringLiteral("■ REC")
                                       : QStringLiteral("● Record"));
     g_recordButton->setToolTip(recording ? QStringLiteral("Stop recording")
                                          : QStringLiteral("Start recording"));
     g_recordButton->setStyleSheet(recording ? kButtonRecordActive : kButtonIdle);
+    g_recordTime->setText(formatElapsed(g_recordClock, recording));
 
     g_virtualCamButton->setText(virtualCamActive ? QStringLiteral("● Cam ON")
                                                  : QStringLiteral("◉ Virtual Cam"));
     g_virtualCamButton->setToolTip(virtualCamActive ? QStringLiteral("Stop virtual camera")
                                                     : QStringLiteral("Start virtual camera"));
     g_virtualCamButton->setStyleSheet(virtualCamActive ? kButtonCamActive : kButtonIdle);
-
-    // OBS-style status strip: stream icon/time, record icon/time, CPU, FPS.
-    // Time fields always retain their width and show 00:00:00 when inactive.
-    // Clear text badges make the two timers unambiguous. The old equalizer-like
-    // glyph looked like a performance graph, not a streaming indicator.
-    g_streamIcon->setText(QStringLiteral("● LIVE"));
-    g_streamIcon->setStyleSheet(streaming ? kStreamBadgeActive : kStatusBadgeIdle);
-    g_streamTime->setText(formatElapsed(g_streamClock, streaming));
-
-    g_recordIcon->setText(QStringLiteral("● REC"));
-    g_recordIcon->setStyleSheet(recording ? kRecordBadgeActive : kStatusBadgeIdle);
-    g_recordTime->setText(formatElapsed(g_recordClock, recording));
 
     // Query OBS' lightweight CPU sampler once per second, matching its native
     // status bar. No polling thread or per-frame callback is created by the plugin.
@@ -213,12 +189,13 @@ void updateUi()
         ? static_cast<double>(videoInfo.fps_num) / static_cast<double>(videoInfo.fps_den)
         : 0.0;
     // Integer display avoids noisy decimal updates; sampling remains once per second.
-    g_fpsLabel->setText(QStringLiteral("%1 / %2 FPS")
+    const QString fpsText = QStringLiteral("%1 / %2 FPS")
         .arg(currentFps, 0, 'f', 0)
-        .arg(targetFps, 0, 'f', 0));
+        .arg(targetFps, 0, 'f', 0);
 
-    // The dropped-frame figure belongs to the stream output and is displayed
-    // only while streaming. Its fixed slot prevents any layout shift.
+    // Keep FPS as the final item at the right edge. When streaming, append the
+    // dropped-frame counter to the same label instead of reserving an empty
+    // trailing DROP column that leaves a visible gap at the OBS window edge.
     if (streaming) {
         OBSOutputAutoRelease streamOutput = obs_frontend_get_streaming_output();
         if (streamOutput) {
@@ -228,26 +205,27 @@ void updateUi()
                 ? (static_cast<double>(droppedFrames) / static_cast<double>(totalFrames)) * 100.0
                 : 0.0;
 
-            g_droppedLabel->setText(QStringLiteral("DROP: %1").arg(droppedFrames));
+            g_fpsLabel->setText(fpsText + QStringLiteral("  ·  DROP %1").arg(droppedFrames));
             if (droppedPercent >= 1.0) {
-                g_droppedLabel->setStyleSheet(QStringLiteral(
+                g_fpsLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FCA5A5; background:transparent; border:0px;"
                     " padding:0px 2px; font-size:9px; font-weight:750; }"));
             } else if (droppedPercent >= 0.1) {
-                g_droppedLabel->setStyleSheet(QStringLiteral(
+                g_fpsLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FDBA74; background:transparent; border:0px;"
                     " padding:0px 2px; font-size:9px; font-weight:750; }"));
             } else {
-                g_droppedLabel->setStyleSheet(QStringLiteral(
+                g_fpsLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#86EFAC; background:transparent; border:0px;"
                     " padding:0px 2px; font-size:9px; font-weight:750; }"));
             }
         } else {
-            g_droppedLabel->setText(QStringLiteral("DROP: --"));
+            g_fpsLabel->setText(fpsText + QStringLiteral("  ·  DROP --"));
+            g_fpsLabel->setStyleSheet(kStatusLabelStyle);
         }
     } else {
-        g_droppedLabel->setText(QString());
-        g_droppedLabel->setStyleSheet(kStatusLabelStyle);
+        g_fpsLabel->setText(fpsText);
+        g_fpsLabel->setStyleSheet(kStatusLabelStyle);
     }
 }
 
@@ -279,38 +257,32 @@ void createTopBar()
     layout->setContentsMargins(5, 0, 5, 0);
     layout->setSpacing(4);
 
-    // Left: three clearly labelled controls.
-    g_streamButton = makeButton(QStringLiteral("● Stream"),
-        QStringLiteral("Start or stop streaming"), 82, bar);
-    g_recordButton = makeButton(QStringLiteral("● Record"),
-        QStringLiteral("Start or stop recording"), 88, bar);
+    // Keep Virtual Cam as the separate auxiliary control.
     g_virtualCamButton = makeButton(QStringLiteral("◉ Virtual Cam"),
-        QStringLiteral("Start or stop the OBS virtual camera"), 94, bar);
-
-    layout->addWidget(g_streamButton);
-    layout->addWidget(g_recordButton);
+        QStringLiteral("Start or stop the OBS virtual camera"), 96, bar);
     layout->addWidget(g_virtualCamButton);
     addSeparator(layout, bar);
 
-    // Right: native-OBS-style status items, kept compact and aligned.
-    g_streamIcon = makeStatusLabel(QStringLiteral("● LIVE"), 48, bar);
+    // Stream and Record buttons take the old LIVE and REC status badge positions.
+    g_streamButton = makeButton(QStringLiteral("● Stream"),
+        QStringLiteral("Start or stop streaming"), 82, bar);
     g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), 66, bar);
-    g_recordIcon = makeStatusLabel(QStringLiteral("● REC"), 42, bar);
+    g_recordButton = makeButton(QStringLiteral("● Record"),
+        QStringLiteral("Start or stop recording"), 88, bar);
     g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), 66, bar);
-    g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), 62, bar);
-    g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), 82, bar);
-    g_droppedLabel = makeStatusLabel(QString(), 64, bar);
 
-    layout->addWidget(g_streamIcon);
+    layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTime);
     addSeparator(layout, bar);
-    layout->addWidget(g_recordIcon);
+    layout->addWidget(g_recordButton);
     layout->addWidget(g_recordTime);
     addSeparator(layout, bar);
+
+    g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), 62, bar);
+    g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), 150, bar, Qt::AlignRight);
     layout->addWidget(g_cpuLabel);
     addSeparator(layout, bar);
     layout->addWidget(g_fpsLabel);
-    layout->addWidget(g_droppedLabel);
 
     QObject::connect(g_streamButton, &QPushButton::clicked, bar, [] {
         if (obs_frontend_streaming_active())
@@ -418,13 +390,10 @@ void obs_module_unload(void)
     g_streamButton = nullptr;
     g_recordButton = nullptr;
     g_virtualCamButton = nullptr;
-    g_streamIcon = nullptr;
     g_streamTime = nullptr;
-    g_recordIcon = nullptr;
     g_recordTime = nullptr;
     g_cpuLabel = nullptr;
     g_fpsLabel = nullptr;
-    g_droppedLabel = nullptr;
 
     blog(LOG_INFO, "[Gasbyn OBS TopBar] Unloaded");
 }
