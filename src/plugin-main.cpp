@@ -81,6 +81,7 @@ QElapsedTimer g_recordClock;
 bool g_wasStreaming = false;
 bool g_wasRecording = false;
 bool g_controlsDockWasVisible = false;
+int g_nativeMenuRight = 0;
 
 QString formatElapsed(const QElapsedTimer &timer, bool active)
 {
@@ -139,15 +140,11 @@ void updateTopBarGeometry()
 
     // Fill the free area after the native menu actions. The leading layout
     // stretch then pins the complete control cluster to the right edge.
-    int lastMenuRight = g_menuBar->contentsRect().left();
-    for (QAction *action : g_menuBar->actions()) {
-        const QRect rect = g_menuBar->actionGeometry(action);
-        if (rect.isValid() && !rect.isEmpty())
-            lastMenuRight = std::max(lastMenuRight, rect.right() + 1);
-    }
-
+    // g_nativeMenuRight is measured before installing this corner widget.
+    // Reusing that stable native-menu boundary avoids a feedback loop where
+    // growing the corner widget would otherwise push the menu actions left.
     const int rightEdge = g_menuBar->contentsRect().right() + 1;
-    const int availableWidth = std::max(0, rightEdge - lastMenuRight - 2);
+    const int availableWidth = std::max(0, rightEdge - g_nativeMenuRight - 4);
     if (availableWidth > 0 && g_bar->width() != availableWidth)
         g_bar->setFixedWidth(availableWidth);
 }
@@ -277,6 +274,15 @@ void createTopBar()
 
     auto *menuBar = window->menuBar();
     g_menuBar = menuBar;
+
+    // Capture the right edge of OBS' native menu row before adding our corner
+    // widget. This remains the stable left boundary of the available right side.
+    g_nativeMenuRight = menuBar->contentsRect().left();
+    for (QAction *action : menuBar->actions()) {
+        const QRect rect = menuBar->actionGeometry(action);
+        if (rect.isValid() && !rect.isEmpty())
+            g_nativeMenuRight = std::max(g_nativeMenuRight, rect.right() + 1);
+    }
 
     auto *bar = new QWidget(menuBar);
     bar->setObjectName(QStringLiteral("gasbynObsTopBar"));
@@ -420,6 +426,7 @@ void obs_module_unload(void)
 
     g_bar = nullptr;
     g_menuBar = nullptr;
+    g_nativeMenuRight = 0;
     g_mainWindow = nullptr;
     g_controlsDock = nullptr;
     g_streamButton = nullptr;
