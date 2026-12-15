@@ -252,6 +252,10 @@ void updateUi()
         g_droppedLabel->setStyleSheet(kStatusLabelStyle);
     }
 
+    g_droppedLabel->setToolTip(QStringLiteral("Dropped frames: count and percentage of total stream frames"));
+    const int droppedTextWidth = g_droppedLabel->fontMetrics().horizontalAdvance(g_droppedLabel->text());
+    g_droppedLabel->setFixedWidth(droppedTextWidth + 8);
+
     // Re-evaluate the free menu-bar corner area after OBS/window resizes.
     updateTopBarGeometry();
 }
