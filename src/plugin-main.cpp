@@ -36,19 +36,19 @@ const QString kIdleButtonStyle = QStringLiteral(
 
 const QString kStreamActiveStyle = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#2563EB; border:1px solid #3B82F6;"
-    " border-radius:8px; padding:4px 11px; font-size:10px; font-weight:750; }"
+    " border-radius:5px; padding:1px 3px; font-size:9px; font-weight:750; }"
     "QPushButton:hover { background:#1D4ED8; border-color:#60A5FA; }"
     "QPushButton:pressed { background:#1E40AF; }");
 
 const QString kRecordActiveStyle = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#DC2626; border:1px solid #EF4444;"
-    " border-radius:8px; padding:4px 11px; font-size:10px; font-weight:750; }"
+    " border-radius:5px; padding:1px 3px; font-size:9px; font-weight:750; }"
     "QPushButton:hover { background:#B91C1C; border-color:#F87171; }"
     "QPushButton:pressed { background:#991B1B; }");
 
 const QString kVirtualCamActiveStyle = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#7C3AED; border:1px solid #8B5CF6;"
-    " border-radius:8px; padding:4px 11px; font-size:10px; font-weight:750; }"
+    " border-radius:5px; padding:1px 3px; font-size:9px; font-weight:750; }"
     "QPushButton:hover { background:#6D28D9; border-color:#A78BFA; }"
     "QPushButton:pressed { background:#5B21B6; }");
 
