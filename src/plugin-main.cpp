@@ -26,35 +26,35 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.3.5";
+constexpr auto kVersion = "1.3.6";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#DCE3EC; background:#252B35; border:1px solid #46515F;"
-    " border-radius:5px; padding:2px 4px; font-size:9px; font-weight:650; }"
+    " border-radius:5px; padding:2px 6px; font-size:9px; font-weight:650; }"
     "QPushButton:hover { color:#FFFFFF; background:#343E4B; border-color:#718096; }"
     "QPushButton:pressed { background:#171C24; }");
 
 const QString kButtonStreamActive = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#2563EB; border:1px solid #3B82F6;"
-    " border-radius:5px; padding:2px 4px; font-size:9px; font-weight:750; }"
+    " border-radius:5px; padding:2px 6px; font-size:9px; font-weight:750; }"
     "QPushButton:hover { background:#1D4ED8; border-color:#60A5FA; }"
     "QPushButton:pressed { background:#1E40AF; }");
 
 const QString kButtonRecordActive = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#DC2626; border:1px solid #EF4444;"
-    " border-radius:5px; padding:2px 7px; font-size:9px; font-weight:750; }"
+    " border-radius:5px; padding:2px 6px; font-size:9px; font-weight:750; }"
     "QPushButton:hover { background:#B91C1C; border-color:#F87171; }"
     "QPushButton:pressed { background:#991B1B; }");
 
 const QString kButtonCamActive = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#7C3AED; border:1px solid #8B5CF6;"
-    " border-radius:5px; padding:2px 7px; font-size:9px; font-weight:750; }"
+    " border-radius:5px; padding:2px 6px; font-size:9px; font-weight:750; }"
     "QPushButton:hover { background:#6D28D9; border-color:#A78BFA; }"
     "QPushButton:pressed { background:#5B21B6; }");
 
 const QString kStatusLabelStyle = QStringLiteral(
     "QLabel { color:#C8D0DA; background:transparent; border:0px;"
-    " padding:0px 1px; font-size:9px; font-weight:500; }");
+    " padding:0px 3px; font-size:9px; font-weight:500; }");
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QWidget> g_bar;
@@ -218,15 +218,15 @@ void updateUi()
             if (droppedPercent >= 1.0) {
                 g_droppedLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FCA5A5; background:transparent; border:0px;"
-                    " padding:0px 1px; font-size:9px; font-weight:750; }"));
+                    " padding:0px 3px; font-size:9px; font-weight:750; }"));
             } else if (droppedPercent >= 0.1) {
                 g_droppedLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#FDBA74; background:transparent; border:0px;"
-                    " padding:0px 2px; font-size:9px; font-weight:750; }"));
+                    " padding:0px 3px; font-size:9px; font-weight:750; }"));
             } else {
                 g_droppedLabel->setStyleSheet(QStringLiteral(
                     "QLabel { color:#86EFAC; background:transparent; border:0px;"
-                    " padding:0px 2px; font-size:9px; font-weight:750; }"));
+                    " padding:0px 3px; font-size:9px; font-weight:750; }"));
             }
         } else {
             g_droppedLabel->setText(QStringLiteral("DROP: --"));
@@ -268,8 +268,8 @@ void createTopBar()
     bar->setStyleSheet(QStringLiteral("QWidget#gasbynObsTopBar { background:transparent; }"));
 
     auto *layout = new QHBoxLayout(bar);
-    layout->setContentsMargins(2, 0, 2, 0);
-    layout->setSpacing(1);
+    layout->setContentsMargins(4, 0, 4, 0);
+    layout->setSpacing(5);
 
     // Keep Virtual Cam as the separate auxiliary control.
     g_virtualCamButton = makeButton(QStringLiteral("◉ Virtual Cam"),
