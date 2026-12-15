@@ -1,8 +1,8 @@
-# Gasbyn OBS TopBar 1.2.9
+# Gasbyn OBS TopBar 1.3.0
 
 Vlastní plugin pro **OBS Studio 33.0.3 (Windows x64)**. Přidává kompaktní ovládání do stejného horního řádku, ve kterém jsou nativní menu OBS:
 
-`File | Edit | View | Docks | Profile | Scene Collection | Tools | Help | ● | 00:00:00 | FPS · D0 | ● | 00:00:00 | ◉`
+`File | Edit | View | Docks | Profile | Scene Collection | Tools | Help | ● LIVE | 00:00:00 | 45 / 60 FPS | ● REC | 00:00:00 | CPU | DROP`
 
 Nejde o další dock. Plugin vloží Qt widget přímo do OBS `QMenuBar`, za vestavěné položky menu.
 
@@ -11,9 +11,12 @@ Nejde o další dock. Plugin vloží Qt widget přímo do OBS `QMenuBar`, za ves
 - **Stream** – tlačítko start/stop s modrým aktivním stavem.
 - **Record** – tlačítko start/stop s červeným aktivním stavem.
 - **Virtual Cam** – tlačítko zapnutí/vypnutí s fialovým aktivním stavem.
-- **OBS-style status strip** – v jednom řádku zobrazuje indikátor streamu a čas, indikátor nahrávání a čas, CPU, FPS a při streamu také dropped frames.
+- **LIVE badge** – zelený štítek `● LIVE` jasně označuje čas streamu; mimo stream je utlumený.
+- **REC badge** – červený štítek `● REC` jasně označuje čas nahrávání; mimo nahrávání je utlumený.
+- **OBS-style status strip** – v jednom řádku zobrazuje LIVE/REC štítky a časy, CPU, FPS a při streamu také dropped frames.
 - **Časovače** – pevná šířka; mimo aktivitu ukazují `00:00:00`, při streamu/nahrávání počítají čas.
-- **Výkon** – status se aktualizuje jednou za sekundu; CPU používá OBS OS sampler a dropped frames čte přímo ze stream outputu.
+- **FPS** – zobrazuje celá čísla (např. `45 / 60 FPS`) bez desetinných míst.
+- **Výkon** – status se aktualizuje jednou za sekundu; CPU používá OBS OS sampler a dropped frames čte přímo ze stream outputu. Zaokrouhlení FPS mění jen zobrazení; nízkou režii zajišťuje hlavně jedn sekundový interval aktualizace.
 - Původní OBS **Controls** dock se při načtení pluginu skryje a při odpojení pluginu se obnoví jeho předchozí viditelnost.
 
 Replay a Studio Mode ovládání byla z horní lišty odstraněna. Původní spodní OBS status bar zůstává zachovaný.
@@ -24,19 +27,19 @@ Replay a Studio Mode ovládání byla z horní lišty odstraněna. Původní spo
 - OBS Studio 33.0.3
 - Qt 6 / OBS Frontend API
 
-Verze **1.2.9** přináší přepracovaný vzhled horní lišty, barevné aktivní stavy a podmíněné časovače. Zachovává instalační strukturu pro OBS 33+: DLL je umístěna přímo v kořenové složce pluginu vedle `data`.
+Verze **1.3.0** nahrazuje nejasný grafický symbol čitelnými štítky `● LIVE` a `● REC` a zobrazuje FPS bez desetinných míst. Zachovává kompaktní status bar, barevné aktivní stavy, jedn sekundový refresh a instalační strukturu OBS 33+: DLL je umístěna přímo v kořenové složce pluginu vedle `data`.
 
 ## Stažení a instalace
 
 Po úspěšném GitHub Actions buildu otevři [Releases](https://github.com/Gasbyn/OBS-TopBar-Plugin/releases) a stáhni:
 
-- `Gasbyn-OBS-TopBar-Setup-1.2.9.exe` – doporučený instalátor.
-- `Gasbyn-OBS-TopBar-1.2.9-windows-x64.zip` – ruční plugin balíček.
+- `Gasbyn-OBS-TopBar-Setup-1.3.0.exe` – doporučený instalátor.
+- `Gasbyn-OBS-TopBar-1.3.0-windows-x64.zip` – ruční plugin balíček.
 
 Instalace:
 
 1. Úplně zavři OBS Studio.
-2. Spusť `Gasbyn-OBS-TopBar-Setup-1.2.9.exe` (vyžaduje oprávnění správce).
+2. Spusť `Gasbyn-OBS-TopBar-Setup-1.3.0.exe` (vyžaduje oprávnění správce).
 3. Nech výchozí instalační cestu, pokud nepoužíváš portable OBS.
 4. Spusť OBS Studio 33.0.3.
 5. Ověř v OBS logu zprávu `[Gasbyn OBS TopBar] Top menu controls created`.
@@ -66,7 +69,7 @@ Workflow je v `.github/workflows/build-windows.yml`:
 - lze jej spustit ručně v záložce **Actions → Build Windows Installer → Run workflow**;
 - sestaví plugin pro Windows x64 na GitHub-hosted runneru;
 - vytvoří instalátor přes Inno Setup a samostatný ZIP pluginu;
-- po úspěšném buildu publikuje GitHub Release `v1.2.9`.
+- po úspěšném buildu publikuje GitHub Release `v1.3.0`.
 
 Pro sestavení workflow stáhne CMake helpery z oficiálního OBS Plugin Template na připnutém commitu. Verze OBS a závislostí jsou uvedeny v `buildspec.json`.
 
