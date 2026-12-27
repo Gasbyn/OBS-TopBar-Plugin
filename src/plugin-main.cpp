@@ -31,36 +31,36 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.4.3";
+constexpr auto kVersion = "1.4.4";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#E2E8F0; background:#242A33; border:1px solid #3B4450;"
-    " border-radius:6px; padding:4px 9px; font-size:11px; font-weight:600; }"
+    " border-radius:6px; padding:3px 6px; font-size:11px; font-weight:600; }"
     "QPushButton:hover { color:#FFFFFF; background:#303946; border-color:#657386; }"
     "QPushButton:pressed { background:#1A2028; }"
     "QPushButton:disabled { color:#7B8491; background:#20252D; border-color:#343B45; }");
 
 const QString kButtonStreamActive = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#1769AA; border:1px solid #3387C6;"
-    " border-radius:6px; padding:4px 9px; font-size:11px; font-weight:700; }"
+    " border-radius:6px; padding:3px 6px; font-size:11px; font-weight:700; }"
     "QPushButton:hover { background:#217DBD; border-color:#68B4E8; }"
     "QPushButton:pressed { background:#10527F; }");
 
 const QString kButtonRecordActive = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#B8323C; border:1px solid #DE5660;"
-    " border-radius:6px; padding:4px 9px; font-size:11px; font-weight:700; }"
+    " border-radius:6px; padding:3px 6px; font-size:11px; font-weight:700; }"
     "QPushButton:hover { background:#CF3F49; border-color:#F28B91; }"
     "QPushButton:pressed { background:#922630; }");
 
 const QString kButtonCamActive = QStringLiteral(
     "QPushButton { color:#FFFFFF; background:#6941A5; border:1px solid #8B69C4;"
-    " border-radius:6px; padding:4px 9px; font-size:11px; font-weight:700; }"
+    " border-radius:6px; padding:3px 6px; font-size:11px; font-weight:700; }"
     "QPushButton:hover { background:#7D55B8; border-color:#B49ADB; }"
     "QPushButton:pressed { background:#543584; }");
 
 const QString kStatusLabelStyle = QStringLiteral(
     "QLabel { color:#D1D8E0; background:transparent; border:0px;"
-    " padding:0px 5px; font-size:11px; font-weight:500; }");
+    " padding:0px 1px; font-size:11px; font-weight:500; }");
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QWidget> g_bar;
@@ -242,7 +242,7 @@ void updateUi()
         recordingPaused ? QStringLiteral("Recording is paused")
         : recording ? QStringLiteral("Recording duration") : QStringLiteral("Recording is stopped"));
     g_recordTime->setStyleSheet(recordingPaused
-        ? QStringLiteral("QLabel { color:#C3A6F0; background:transparent; border:0px; padding:0px 5px; font-size:11px; font-weight:600; }")
+        ? QStringLiteral("QLabel { color:#C3A6F0; background:transparent; border:0px; padding:0px 1px; font-size:11px; font-weight:600; }")
         : kStatusLabelStyle);
 
     g_virtualCamButton->setText(virtualCamActive ? QStringLiteral("Cam ON")
@@ -333,8 +333,8 @@ void updateUi()
         g_recordSeparator->setVisible(true);
         g_dropSeparator->setVisible(true);
         g_cpuSeparator->setVisible(true);
-        g_barLayout->setSpacing(5);
-        g_barLayout->setContentsMargins(5, 0, 5, 0);
+        g_barLayout->setSpacing(2);
+        g_barLayout->setContentsMargins(2, 0, 2, 0);
 
         if (!fits()) { g_virtualCamButton->hide(); g_streamSeparator->hide(); }
         if (!fits()) { g_cpuLabel->hide(); g_cpuSeparator->hide(); }
@@ -346,7 +346,6 @@ void updateUi()
             g_streamButton->setText(streaming ? QStringLiteral("LIVE") : QStringLiteral("Stream"));
             g_recordButton->setText(recording ? QStringLiteral("REC") : QStringLiteral("Record"));
         }
-        if (!fits()) g_barLayout->setSpacing(2);
         if (!fits()) {
             g_streamButton->setText(QString());
             g_recordButton->setText(QString());
@@ -390,13 +389,13 @@ void createTopBar()
 
     auto *layout = new QHBoxLayout(bar);
     g_barLayout = layout;
-    layout->setContentsMargins(7, 0, 7, 0);
-    layout->setSpacing(7);
+    layout->setContentsMargins(2, 0, 2, 0);
+    layout->setSpacing(2);
 
     // Keep Virtual Cam as the separate auxiliary control.
     g_virtualCamButton = makeButton(QStringLiteral("Virtual Cam"),
         QStringLiteral("Start or stop the OBS virtual camera"), bar);
-    g_virtualCamButton->setFixedWidth(112);
+    g_virtualCamButton->setFixedWidth(104);
     layout->addWidget(g_virtualCamButton);
     g_streamSeparator = new QFrame(bar);
     g_streamSeparator->setFrameShape(QFrame::VLine);
@@ -407,20 +406,20 @@ void createTopBar()
     // Stream and Record buttons take the old LIVE and REC status badge positions.
     g_streamButton = makeButton(QStringLiteral("Stream"),
         QStringLiteral("Start or stop streaming"), bar);
-    g_streamButton->setFixedWidth(82);
+    g_streamButton->setFixedWidth(74);
     setModuleIcon(g_streamButton, "icons/stream.svg");
     g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
-    g_streamTime->setFixedWidth(74);
+    g_streamTime->setFixedWidth(62);
     g_recordButton = makeButton(QStringLiteral("Record"),
         QStringLiteral("Start or stop recording"), bar);
-    g_recordButton->setFixedWidth(84);
+    g_recordButton->setFixedWidth(78);
     setModuleIcon(g_recordButton, "icons/record.svg");
     g_recordPauseButton = makeButton(QStringLiteral("Pause"),
         QStringLiteral("Pause recording"), bar);
-    g_recordPauseButton->setFixedWidth(84);
+    g_recordPauseButton->setFixedWidth(76);
     setModuleIcon(g_recordPauseButton, "icons/pause.svg");
     g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
-    g_recordTime->setFixedWidth(74);
+    g_recordTime->setFixedWidth(62);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTime);
@@ -441,9 +440,9 @@ void createTopBar()
     g_droppedLabel = makeStatusLabel(QStringLiteral("DROP: --"), bar);
     g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), bar);
     g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), bar, Qt::AlignRight);
-    g_droppedLabel->setFixedWidth(100);
-    g_cpuLabel->setFixedWidth(68);
-    g_fpsLabel->setFixedWidth(86);
+    g_droppedLabel->setFixedWidth(92);
+    g_cpuLabel->setFixedWidth(58);
+    g_fpsLabel->setFixedWidth(78);
     layout->addWidget(g_droppedLabel);
     g_cpuSeparator = new QFrame(bar);
     g_cpuSeparator->setFrameShape(QFrame::VLine);

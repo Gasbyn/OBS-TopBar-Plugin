@@ -1,4 +1,4 @@
-# Gasbyn OBS TopBar 1.4.3
+# Gasbyn OBS TopBar 1.4.4
 
 Vlastní plugin pro **OBS Studio 33.0.3 (Windows x64)**. Přidává kompaktní ovládání do stejného horního řádku, ve kterém jsou nativní menu OBS:
 
@@ -28,19 +28,19 @@ Replay a Studio Mode ovládání byla z horní lišty odstraněna. Původní spo
 - OBS Studio 33.0.3
 - Qt 6 / OBS Frontend API
 
-Verze **1.4.3** drží rozložení stabilní při každé změně stavu i hodnot: Pause slot, tlačítka a stavová pole mají pevné šířky, dlouhé časy a statistiky se zkrátí v poli a celou hodnotu ukáže tooltip. Změna velikosti menu okamžitě přepočítá kompaktní rozložení. Ovládací prvky používají vlastní barevně sladěné SVG ikony.
+Verze **1.4.4** zmenšuje okraje a rozestupy mezi prvky; šířku řídí obsah jednotlivých ovládacích skupin. Rozložení zůstává stabilní při změně stavu i hodnot: Pause slot, tlačítka a stavová pole mají pevné šířky, dlouhé časy a statistiky se zkrátí v poli a celou hodnotu ukáže tooltip. Změna velikosti menu okamžitě přepočítá kompaktní rozložení.
 
 ## Stažení a instalace
 
 Po úspěšném GitHub Actions buildu otevři [Releases](https://github.com/Gasbyn/OBS-TopBar-Plugin/releases) a stáhni:
 
-- `Gasbyn-OBS-TopBar-Setup-1.4.3.exe` – doporučený instalátor.
-- `Gasbyn-OBS-TopBar-1.4.3-windows-x64.zip` – ruční plugin balíček.
+- `Gasbyn-OBS-TopBar-Setup-1.4.4.exe` – doporučený instalátor.
+- `Gasbyn-OBS-TopBar-1.4.4-windows-x64.zip` – ruční plugin balíček.
 
 Instalace:
 
 1. Úplně zavři OBS Studio.
-2. Spusť `Gasbyn-OBS-TopBar-Setup-1.4.3.exe` (vyžaduje oprávnění správce).
+2. Spusť `Gasbyn-OBS-TopBar-Setup-1.4.4.exe` (vyžaduje oprávnění správce).
 3. Nech výchozí instalační cestu, pokud nepoužíváš portable OBS.
 4. Spusť OBS Studio 33.0.3.
 5. Ověř v OBS logu zprávu `[Gasbyn OBS TopBar] Top menu controls created`.
@@ -70,7 +70,7 @@ Workflow je v `.github/workflows/build-windows.yml`:
 - lze jej spustit ručně v záložce **Actions → Build Windows Installer → Run workflow**;
 - sestaví plugin pro Windows x64 na GitHub-hosted runneru;
 - vytvoří instalátor přes Inno Setup a samostatný ZIP pluginu;
-- po úspěšném buildu publikuje GitHub Release `v1.4.3`.
+- po úspěšném buildu publikuje GitHub Release `v1.4.4`.
 
 Pro sestavení workflow stáhne CMake helpery z oficiálního OBS Plugin Template na připnutém commitu. Verze OBS a závislostí jsou uvedeny v `buildspec.json`.
 
