@@ -98,6 +98,9 @@ bool g_controlsDockWasVisible = false;
 void updateUi();
 
 class MenuResizeFilter final : public QObject {
+public:
+    explicit MenuResizeFilter(QObject *parent = nullptr) : QObject(parent) {}
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
