@@ -1,4 +1,4 @@
-# Gasbyn OBS TopBar 1.4.0
+# Gasbyn OBS TopBar 1.4.1
 
 Vlastní plugin pro **OBS Studio 33.0.3 (Windows x64)**. Přidává kompaktní ovládání do stejného horního řádku, ve kterém jsou nativní menu OBS:
 
@@ -11,6 +11,8 @@ Nejde o další dock. Plugin vloží kompaktní Qt widget přímo do pravého ho
 - **Stream** – tlačítko start/stop umístěné na místě původního LIVE indikátoru; v aktivním stavu je modré a zobrazuje `■ LIVE`.
 - **Record** – tlačítko start/stop umístěné na místě původního REC indikátoru; v aktivním stavu je červené a zobrazuje `■ REC`.
 - **Virtual Cam** – tlačítko zapnutí/vypnutí s fialovým aktivním stavem.
+- **Vlastní ikony** – sada originálních SVG ikon pro stream, nahrávání, pauzu, pokračování a virtuální kameru.
+- **Úzká okna OBS** – lišta zjišťuje skutečné volné místo vedle menu. Při nedostatku prostoru postupně skryje kameru a sekundární statistiky, zkrátí časovače a přejde na kompaktní ikony; FPS zůstává poslední a nepřetéká mimo pravý okraj.
 - **Pořadí prvků** – `Virtual Cam | Stream + čas | Record + čas | Dropped Frames (počet a %) | CPU | FPS`; každý prvek má šířku podle svého textu a mezery jsou zmenšené na minimum.
 - **Dropped Frames** – samostatný údaj `DROP: 0 (0.0%)`, který zobrazuje počet vynechaných snímků a jejich procento z celkového počtu snímků streamu; mimo stream ukazuje `DROP: --`.
 - **Časovače** – pevná šířka; mimo aktivitu ukazují `00:00:00`, při streamu/nahrávání počítají čas.
@@ -26,19 +28,19 @@ Replay a Studio Mode ovládání byla z horní lišty odstraněna. Původní spo
 - OBS Studio 33.0.3
 - Qt 6 / OBS Frontend API
 
-Verze **1.4.0** minimalizuje mezery v celém pluginu. Tlačítka, časovače i hodnoty Dropped Frames, CPU a FPS automaticky přizpůsobují šířku svému textu namísto pevných šířek. Rozložení používá 1 px mezeru mezi prvky a 2 px vnější okraje; po změně textu se šířka horní lišty přepočítá. Celý blok zůstává připnutý k pravému hornímu rohu OBS.
+Verze **1.4.1** přizpůsobí horní lištu dostupnému prostoru v menu OBS. Na úzkých oknech nebo displejích s malým rozlišením schová méně důležité údaje dříve, než se FPS dostane za pravý okraj. Ovládací prvky používají vlastní barevně sladěné SVG ikony.
 
 ## Stažení a instalace
 
 Po úspěšném GitHub Actions buildu otevři [Releases](https://github.com/Gasbyn/OBS-TopBar-Plugin/releases) a stáhni:
 
-- `Gasbyn-OBS-TopBar-Setup-1.4.0.exe` – doporučený instalátor.
-- `Gasbyn-OBS-TopBar-1.4.0-windows-x64.zip` – ruční plugin balíček.
+- `Gasbyn-OBS-TopBar-Setup-1.4.1.exe` – doporučený instalátor.
+- `Gasbyn-OBS-TopBar-1.4.1-windows-x64.zip` – ruční plugin balíček.
 
 Instalace:
 
 1. Úplně zavři OBS Studio.
-2. Spusť `Gasbyn-OBS-TopBar-Setup-1.4.0.exe` (vyžaduje oprávnění správce).
+2. Spusť `Gasbyn-OBS-TopBar-Setup-1.4.1.exe` (vyžaduje oprávnění správce).
 3. Nech výchozí instalační cestu, pokud nepoužíváš portable OBS.
 4. Spusť OBS Studio 33.0.3.
 5. Ověř v OBS logu zprávu `[Gasbyn OBS TopBar] Top menu controls created`.
@@ -68,7 +70,7 @@ Workflow je v `.github/workflows/build-windows.yml`:
 - lze jej spustit ručně v záložce **Actions → Build Windows Installer → Run workflow**;
 - sestaví plugin pro Windows x64 na GitHub-hosted runneru;
 - vytvoří instalátor přes Inno Setup a samostatný ZIP pluginu;
-- po úspěšném buildu publikuje GitHub Release `v1.4.0`.
+- po úspěšném buildu publikuje GitHub Release `v1.4.1`.
 
 Pro sestavení workflow stáhne CMake helpery z oficiálního OBS Plugin Template na připnutém commitu. Verze OBS a závislostí jsou uvedeny v `buildspec.json`.
 

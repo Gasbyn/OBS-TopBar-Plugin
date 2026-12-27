@@ -6,11 +6,13 @@
 #include <util/platform.h>
 
 #include <QApplication>
+#include <QByteArray>
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QFrame>
 #include <QFontDatabase>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenuBar>
@@ -27,7 +29,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.4.0";
+constexpr auto kVersion = "1.4.1";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#E2E8F0; background:#242A33; border:1px solid #3B4450;"
@@ -70,6 +72,12 @@ QPushButton *g_streamButton = nullptr;
 QPushButton *g_recordButton = nullptr;
 QPushButton *g_recordPauseButton = nullptr;
 QPushButton *g_virtualCamButton = nullptr;
+QFrame *g_streamSeparator = nullptr;
+QFrame *g_recordSeparator = nullptr;
+QFrame *g_dropSeparator = nullptr;
+QFrame *g_cpuSeparator = nullptr;
+QFrame *g_fpsSeparator = nullptr;
+QHBoxLayout *g_barLayout = nullptr;
 
 QLabel *g_streamTime = nullptr;
 QLabel *g_recordTime = nullptr;
@@ -115,8 +123,19 @@ QPushButton *makeButton(const QString &text, const QString &tooltip,
     button->setFocusPolicy(Qt::NoFocus);
     button->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     button->setFixedHeight(29);
+    button->setIconSize(QSize(15, 15));
     button->setStyleSheet(kButtonIdle);
     return button;
+}
+
+void setModuleIcon(QPushButton *button, const char *relativePath)
+{
+    const QByteArray path(relativePath);
+    char *resolved = obs_module_file(path.constData());
+    if (!resolved)
+        return;
+    button->setIcon(QIcon(QString::fromUtf8(resolved)));
+    bfree(resolved);
 }
 
 QLabel *makeStatusLabel(const QString &text, QWidget *parent,
@@ -131,17 +150,6 @@ QLabel *makeStatusLabel(const QString &text, QWidget *parent,
     label->setStyleSheet(kStatusLabelStyle);
     label->setToolTip(QString());
     return label;
-}
-
-void addSeparator(QHBoxLayout *layout, QWidget *parent)
-{
-    auto *line = new QFrame(parent);
-    line->setFrameShape(QFrame::VLine);
-    line->setFrameShadow(QFrame::Plain);
-    line->setFixedWidth(1);
-    line->setFixedHeight(18);
-    line->setStyleSheet(QStringLiteral("QFrame { color:#46505D; background:#46505D; }"));
-    layout->addWidget(line);
 }
 
 void updateUi()
@@ -180,21 +188,22 @@ void updateUi()
 
     // Stream and Record controls now occupy the former LIVE/REC badge positions.
     // Their button captions and colors show the current state; timers stay adjacent.
-    g_streamButton->setText(streaming ? QStringLiteral("■ LIVE")
-                                      : QStringLiteral("● Stream"));
+    g_streamButton->setText(streaming ? QStringLiteral("LIVE")
+                                      : QStringLiteral("Stream"));
     g_streamButton->setToolTip(streaming ? QStringLiteral("Stop streaming")
                                          : QStringLiteral("Start streaming"));
     g_streamButton->setStyleSheet(streaming ? kButtonStreamActive : kButtonIdle);
     g_streamTime->setText(formatElapsed(elapsedMs(g_streamClock, streaming), streaming));
 
-    g_recordButton->setText(recording ? QStringLiteral("■ REC")
-                                      : QStringLiteral("● Record"));
+    g_recordButton->setText(recording ? QStringLiteral("REC")
+                                      : QStringLiteral("Record"));
     g_recordButton->setToolTip(recording ? QStringLiteral("Stop recording")
                                          : QStringLiteral("Start recording"));
     g_recordButton->setStyleSheet(recording ? kButtonRecordActive : kButtonIdle);
     g_recordPauseButton->setVisible(recording);
-    g_recordPauseButton->setText(recordingPaused ? QStringLiteral("▶ Resume")
-                                                 : QStringLiteral("Ⅱ Pause"));
+    g_recordPauseButton->setText(recordingPaused ? QStringLiteral("Resume")
+                                                 : QStringLiteral("Pause"));
+    setModuleIcon(g_recordPauseButton, recordingPaused ? "icons/resume.svg" : "icons/pause.svg");
     g_recordPauseButton->setToolTip(recordingPaused ? QStringLiteral("Resume recording")
                                                     : QStringLiteral("Pause recording"));
     g_recordPauseButton->setStyleSheet(recordingPaused ? kButtonCamActive : kButtonIdle);
@@ -205,8 +214,9 @@ void updateUi()
         ? QStringLiteral("QLabel { color:#C3A6F0; background:transparent; border:0px; padding:0px 5px; font-size:11px; font-weight:600; }")
         : kStatusLabelStyle);
 
-    g_virtualCamButton->setText(virtualCamActive ? QStringLiteral("● Cam ON")
-                                                 : QStringLiteral("◉ Virtual Cam"));
+    g_virtualCamButton->setText(virtualCamActive ? QStringLiteral("Cam ON")
+                                                 : QStringLiteral("Virtual Cam"));
+    setModuleIcon(g_virtualCamButton, "icons/camera.svg");
     g_virtualCamButton->setToolTip(virtualCamActive ? QStringLiteral("Stop virtual camera")
                                                     : QStringLiteral("Start virtual camera"));
     g_virtualCamButton->setStyleSheet(virtualCamActive ? kButtonCamActive : kButtonIdle);
@@ -279,10 +289,53 @@ void updateUi()
         g_droppedLabel->setToolTip(QStringLiteral("Dropped frames are available while streaming"));
     }
 
-    // Every control and status field uses its content size. Recalculate the
-    // corner widget after text updates so only necessary width is occupied.
+    // On narrow OBS windows, collapse secondary telemetry before it can
+    // overlap the native menu or clip the FPS field at the right edge.
+    if (g_menuBar && g_barLayout) {
+        int menuRight = 0;
+        for (auto *action : g_menuBar->actions()) {
+            if (action && action->isVisible())
+                menuRight = std::max(menuRight, g_menuBar->actionGeometry(action).right() + 1);
+        }
+        const int available = std::max(180, g_menuBar->width() - menuRight - 8);
+        g_bar->setMaximumWidth(available);
+        auto fits = [&] { return g_barLayout->sizeHint().width() <= available; };
+        g_virtualCamButton->setVisible(true);
+        g_streamTime->setVisible(true);
+        g_recordTime->setVisible(true);
+        g_droppedLabel->setVisible(true);
+        g_cpuLabel->setVisible(true);
+        g_recordPauseButton->setText(recordingPaused ? QStringLiteral("Resume") : QStringLiteral("Pause"));
+        g_streamSeparator->setVisible(true);
+        g_recordSeparator->setVisible(true);
+        g_dropSeparator->setVisible(true);
+        g_cpuSeparator->setVisible(true);
+        g_barLayout->setSpacing(5);
+        g_barLayout->setContentsMargins(5, 0, 5, 0);
+
+        if (!fits()) { g_virtualCamButton->hide(); g_streamSeparator->hide(); }
+        if (!fits()) { g_cpuLabel->hide(); g_cpuSeparator->hide(); }
+        if (!fits()) { g_droppedLabel->hide(); g_dropSeparator->hide(); }
+        if (!fits()) g_streamTime->hide();
+        if (!fits()) g_recordTime->hide();
+        if (!fits()) {
+            g_recordPauseButton->setText(QString());
+            g_streamButton->setText(streaming ? QStringLiteral("LIVE") : QStringLiteral("Stream"));
+            g_recordButton->setText(recording ? QStringLiteral("REC") : QStringLiteral("Record"));
+        }
+        if (!fits()) g_barLayout->setSpacing(2);
+        if (!fits()) {
+            g_streamButton->setText(QString());
+            g_recordButton->setText(QString());
+            g_fpsSeparator->hide();
+        } else {
+            g_fpsSeparator->show();
+        }
+    }
+
+    // Recalculate after optional fields have been collapsed.
     g_bar->adjustSize();
-    g_bar->setFixedSize(g_bar->sizeHint());
+    g_bar->setFixedWidth(std::min(g_bar->sizeHint().width(), g_bar->maximumWidth()));
 }
 
 void onFrontendEvent(enum obs_frontend_event, void *)
@@ -310,40 +363,64 @@ void createTopBar()
     bar->setStyleSheet(QStringLiteral("QWidget#gasbynObsTopBar { background:transparent; }"));
 
     auto *layout = new QHBoxLayout(bar);
+    g_barLayout = layout;
     layout->setContentsMargins(7, 0, 7, 0);
     layout->setSpacing(7);
 
     // Keep Virtual Cam as the separate auxiliary control.
-    g_virtualCamButton = makeButton(QStringLiteral("◉ Virtual Cam"),
+    g_virtualCamButton = makeButton(QStringLiteral("Virtual Cam"),
         QStringLiteral("Start or stop the OBS virtual camera"), bar);
     layout->addWidget(g_virtualCamButton);
-    addSeparator(layout, bar);
+    g_streamSeparator = new QFrame(bar);
+    g_streamSeparator->setFrameShape(QFrame::VLine);
+    g_streamSeparator->setFixedSize(1, 18);
+    g_streamSeparator->setStyleSheet(QStringLiteral("QFrame { color:#46505D; background:#46505D; }"));
+    layout->addWidget(g_streamSeparator);
 
     // Stream and Record buttons take the old LIVE and REC status badge positions.
-    g_streamButton = makeButton(QStringLiteral("● Stream"),
+    g_streamButton = makeButton(QStringLiteral("Stream"),
         QStringLiteral("Start or stop streaming"), bar);
+    setModuleIcon(g_streamButton, "icons/stream.svg");
     g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
-    g_recordButton = makeButton(QStringLiteral("● Record"),
+    g_recordButton = makeButton(QStringLiteral("Record"),
         QStringLiteral("Start or stop recording"), bar);
-    g_recordPauseButton = makeButton(QStringLiteral("Ⅱ Pause"),
+    setModuleIcon(g_recordButton, "icons/record.svg");
+    g_recordPauseButton = makeButton(QStringLiteral("Pause"),
         QStringLiteral("Pause recording"), bar);
+    setModuleIcon(g_recordPauseButton, "icons/pause.svg");
     g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTime);
-    addSeparator(layout, bar);
+    g_recordSeparator = new QFrame(bar);
+    g_recordSeparator->setFrameShape(QFrame::VLine);
+    g_recordSeparator->setFixedSize(1, 18);
+    g_recordSeparator->setStyleSheet(QStringLiteral("QFrame { color:#46505D; background:#46505D; }"));
+    layout->addWidget(g_recordSeparator);
     layout->addWidget(g_recordButton);
     layout->addWidget(g_recordPauseButton);
     layout->addWidget(g_recordTime);
-    addSeparator(layout, bar);
+    g_dropSeparator = new QFrame(bar);
+    g_dropSeparator->setFrameShape(QFrame::VLine);
+    g_dropSeparator->setFixedSize(1, 18);
+    g_dropSeparator->setStyleSheet(QStringLiteral("QFrame { color:#46505D; background:#46505D; }"));
+    layout->addWidget(g_dropSeparator);
 
     g_droppedLabel = makeStatusLabel(QStringLiteral("DROP: --"), bar);
     g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), bar);
     g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), bar, Qt::AlignRight);
     layout->addWidget(g_droppedLabel);
-    addSeparator(layout, bar);
+    g_cpuSeparator = new QFrame(bar);
+    g_cpuSeparator->setFrameShape(QFrame::VLine);
+    g_cpuSeparator->setFixedSize(1, 18);
+    g_cpuSeparator->setStyleSheet(QStringLiteral("QFrame { color:#46505D; background:#46505D; }"));
+    layout->addWidget(g_cpuSeparator);
     layout->addWidget(g_cpuLabel);
-    addSeparator(layout, bar);
+    g_fpsSeparator = new QFrame(bar);
+    g_fpsSeparator->setFrameShape(QFrame::VLine);
+    g_fpsSeparator->setFixedSize(1, 18);
+    g_fpsSeparator->setStyleSheet(QStringLiteral("QFrame { color:#46505D; background:#46505D; }"));
+    layout->addWidget(g_fpsSeparator);
     layout->addWidget(g_fpsLabel);
 
     QObject::connect(g_streamButton, &QPushButton::clicked, bar, [] {
@@ -381,7 +458,6 @@ void createTopBar()
     menuBar->setCornerWidget(bar, Qt::TopRightCorner);
     g_bar = bar;
     bar->show();
-    bar->adjustSize();
     bar->adjustSize();
     bar->setFixedSize(bar->sizeHint());
     menuBar->updateGeometry();
@@ -465,6 +541,12 @@ void obs_module_unload(void)
     g_droppedLabel = nullptr;
     g_cpuLabel = nullptr;
     g_fpsLabel = nullptr;
+    g_streamSeparator = nullptr;
+    g_recordSeparator = nullptr;
+    g_dropSeparator = nullptr;
+    g_cpuSeparator = nullptr;
+    g_fpsSeparator = nullptr;
+    g_barLayout = nullptr;
 
     blog(LOG_INFO, "[Gasbyn OBS TopBar] Unloaded");
 }
