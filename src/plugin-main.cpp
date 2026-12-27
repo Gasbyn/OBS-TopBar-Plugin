@@ -9,8 +9,10 @@
 #include <QByteArray>
 #include <QDockWidget>
 #include <QElapsedTimer>
+#include <QEvent>
 #include <QFrame>
 #include <QFontDatabase>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
@@ -29,7 +31,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.4.2";
+constexpr auto kVersion = "1.4.3";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#E2E8F0; background:#242A33; border:1px solid #3B4450;"
@@ -92,6 +94,26 @@ bool g_wasStreaming = false;
 bool g_wasRecording = false;
 bool g_wasRecordingPaused = false;
 bool g_controlsDockWasVisible = false;
+
+void updateUi();
+
+class MenuResizeFilter final : public QObject {
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::Resize && g_bar) {
+            QMetaObject::invokeMethod(g_bar, [] { updateUi(); }, Qt::QueuedConnection);
+        }
+        return QObject::eventFilter(watched, event);
+    }
+};
+
+void setLabelValue(QLabel *label, const QString &value, const QString &description)
+{
+    const int available = std::max(0, label->contentsRect().width());
+    label->setText(QFontMetrics(label->font()).elidedText(value, Qt::ElideRight, available));
+    label->setToolTip(description.isEmpty() ? value : description + QStringLiteral("\n") + value);
+}
 
 QString formatElapsed(qint64 elapsedMs, bool active)
 {
@@ -193,7 +215,9 @@ void updateUi()
     g_streamButton->setToolTip(streaming ? QStringLiteral("Stop streaming")
                                          : QStringLiteral("Start streaming"));
     g_streamButton->setStyleSheet(streaming ? kButtonStreamActive : kButtonIdle);
-    g_streamTime->setText(formatElapsed(elapsedMs(g_streamClock, streaming), streaming));
+    setLabelValue(g_streamTime,
+        formatElapsed(elapsedMs(g_streamClock, streaming), streaming),
+        QStringLiteral("Streaming duration"));
 
     g_recordButton->setText(recording ? QStringLiteral("REC")
                                       : QStringLiteral("Record"));
@@ -211,7 +235,9 @@ void updateUi()
     g_recordPauseButton->setStyleSheet(recordingPaused ? kButtonCamActive : kButtonIdle);
     const qint64 recordElapsed = g_recordElapsedMs +
         (recording && !recordingPaused ? elapsedMs(g_recordClock, true) : 0);
-    g_recordTime->setText(formatElapsed(recordElapsed, recording));
+    setLabelValue(g_recordTime, formatElapsed(recordElapsed, recording),
+        recordingPaused ? QStringLiteral("Recording is paused")
+        : recording ? QStringLiteral("Recording duration") : QStringLiteral("Recording is stopped"));
     g_recordTime->setStyleSheet(recordingPaused
         ? QStringLiteral("QLabel { color:#C3A6F0; background:transparent; border:0px; padding:0px 5px; font-size:11px; font-weight:600; }")
         : kStatusLabelStyle);
@@ -223,17 +249,14 @@ void updateUi()
                                                     : QStringLiteral("Start virtual camera"));
     g_virtualCamButton->setStyleSheet(virtualCamActive ? kButtonCamActive : kButtonIdle);
 
-    g_streamTime->setToolTip(streaming ? QStringLiteral("Streaming duration") : QStringLiteral("Stream is stopped"));
-    g_recordTime->setToolTip(recordingPaused ? QStringLiteral("Recording is paused")
-        : recording ? QStringLiteral("Recording duration") : QStringLiteral("Recording is stopped"));
-
     // Query OBS' lightweight CPU sampler once per second, matching its native
     // status bar. No polling thread or per-frame callback is created by the plugin.
     if (g_cpuUsage) {
         const double cpu = os_cpu_usage_info_query(g_cpuUsage);
-        g_cpuLabel->setText(QStringLiteral("CPU: %1%").arg(cpu, 0, 'f', 1));
+        setLabelValue(g_cpuLabel, QStringLiteral("CPU: %1%").arg(cpu, 0, 'f', 1),
+            QStringLiteral("OBS CPU usage"));
     } else {
-        g_cpuLabel->setText(QStringLiteral("CPU: --"));
+        setLabelValue(g_cpuLabel, QStringLiteral("CPU: --"), QStringLiteral("OBS CPU usage"));
     }
 
     struct obs_video_info videoInfo = {};
@@ -244,12 +267,10 @@ void updateUi()
         : 0.0;
 
     // FPS remains a separate compact field at the far-right end.
-    g_fpsLabel->setText(QStringLiteral("%1 / %2 FPS")
+    setLabelValue(g_fpsLabel, QStringLiteral("%1 / %2 FPS")
         .arg(currentFps, 0, 'f', 0)
-        .arg(targetFps, 0, 'f', 0));
+        .arg(targetFps, 0, 'f', 0), QStringLiteral("Current FPS / configured target FPS"));
     g_fpsLabel->setStyleSheet(kStatusLabelStyle);
-    g_fpsLabel->setToolTip(QStringLiteral("Current FPS / configured target FPS"));
-    g_cpuLabel->setToolTip(QStringLiteral("OBS CPU usage"));
 
     // Dedicated dropped-frame field: count and percentage of total output
     // frames. It stays in the requested position and shows -- when not streaming.
@@ -262,9 +283,9 @@ void updateUi()
                 ? (static_cast<double>(droppedFrames) / static_cast<double>(totalFrames)) * 100.0
                 : 0.0;
 
-            g_droppedLabel->setText(QStringLiteral("DROP: %1 (%2%)")
+            setLabelValue(g_droppedLabel, QStringLiteral("DROP: %1 (%2%)")
                 .arg(static_cast<qulonglong>(droppedFrames))
-                .arg(droppedPercent, 0, 'f', 1));
+                .arg(droppedPercent, 0, 'f', 1), QStringLiteral("Dropped stream frames / total frames"));
 
             if (droppedPercent >= 1.0) {
                 g_droppedLabel->setStyleSheet(QStringLiteral(
@@ -279,16 +300,13 @@ void updateUi()
                     "QLabel { color:#86EFAC; background:transparent; border:0px;"
                     " padding:0px 4px; font-size:11px; font-weight:750; }"));
             }
-            g_droppedLabel->setToolTip(QStringLiteral("Dropped stream frames / total frames"));
         } else {
-            g_droppedLabel->setText(QStringLiteral("DROP: --"));
+            setLabelValue(g_droppedLabel, QStringLiteral("DROP: --"), QStringLiteral("Stream output is unavailable"));
             g_droppedLabel->setStyleSheet(kStatusLabelStyle);
-            g_droppedLabel->setToolTip(QStringLiteral("Stream output is unavailable"));
         }
     } else {
-        g_droppedLabel->setText(QStringLiteral("DROP: --"));
+        setLabelValue(g_droppedLabel, QStringLiteral("DROP: --"), QStringLiteral("Dropped frames are available while streaming"));
         g_droppedLabel->setStyleSheet(kStatusLabelStyle);
-        g_droppedLabel->setToolTip(QStringLiteral("Dropped frames are available while streaming"));
     }
 
     // On narrow OBS windows, collapse secondary telemetry before it can
@@ -337,7 +355,9 @@ void updateUi()
 
     // Recalculate after optional fields have been collapsed.
     g_bar->adjustSize();
-    g_bar->setFixedWidth(std::min(g_bar->sizeHint().width(), g_bar->maximumWidth()));
+    const int stableWidth = std::min(g_bar->sizeHint().width(), g_bar->maximumWidth());
+    if (g_bar->width() != stableWidth)
+        g_bar->setFixedWidth(stableWidth);
 }
 
 void onFrontendEvent(enum obs_frontend_event, void *)
@@ -358,6 +378,7 @@ void createTopBar()
 
     auto *menuBar = window->menuBar();
     g_menuBar = menuBar;
+    menuBar->installEventFilter(new MenuResizeFilter(menuBar));
 
     auto *bar = new QWidget(menuBar);
     bar->setObjectName(QStringLiteral("gasbynObsTopBar"));
@@ -386,7 +407,7 @@ void createTopBar()
     g_streamButton->setFixedWidth(82);
     setModuleIcon(g_streamButton, "icons/stream.svg");
     g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
-    g_streamTime->setFixedWidth(58);
+    g_streamTime->setFixedWidth(74);
     g_recordButton = makeButton(QStringLiteral("Record"),
         QStringLiteral("Start or stop recording"), bar);
     g_recordButton->setFixedWidth(84);
@@ -396,7 +417,7 @@ void createTopBar()
     g_recordPauseButton->setFixedWidth(84);
     setModuleIcon(g_recordPauseButton, "icons/pause.svg");
     g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
-    g_recordTime->setFixedWidth(58);
+    g_recordTime->setFixedWidth(74);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTime);
