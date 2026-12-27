@@ -29,7 +29,7 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.4.1";
+constexpr auto kVersion = "1.4.2";
 
 const QString kButtonIdle = QStringLiteral(
     "QPushButton { color:#E2E8F0; background:#242A33; border:1px solid #3B4450;"
