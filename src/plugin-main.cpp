@@ -9,6 +9,7 @@
 #include <QDockWidget>
 #include <QElapsedTimer>
 #include <QFrame>
+#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMainWindow>
@@ -26,35 +27,36 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("gasbyn-obs-topbar", "en-US")
 
 namespace {
-constexpr auto kVersion = "1.3.7";
+constexpr auto kVersion = "1.4.0";
 
 const QString kButtonIdle = QStringLiteral(
-    "QPushButton { color:#DCE3EC; background:#252B35; border:1px solid #46515F;"
-    " border-radius:5px; padding:3px 7px; font-size:11px; font-weight:650; }"
-    "QPushButton:hover { color:#FFFFFF; background:#343E4B; border-color:#718096; }"
-    "QPushButton:pressed { background:#171C24; }");
+    "QPushButton { color:#E2E8F0; background:#242A33; border:1px solid #3B4450;"
+    " border-radius:6px; padding:4px 9px; font-size:11px; font-weight:600; }"
+    "QPushButton:hover { color:#FFFFFF; background:#303946; border-color:#657386; }"
+    "QPushButton:pressed { background:#1A2028; }"
+    "QPushButton:disabled { color:#7B8491; background:#20252D; border-color:#343B45; }");
 
 const QString kButtonStreamActive = QStringLiteral(
-    "QPushButton { color:#FFFFFF; background:#2563EB; border:1px solid #3B82F6;"
-    " border-radius:5px; padding:3px 7px; font-size:11px; font-weight:750; }"
-    "QPushButton:hover { background:#1D4ED8; border-color:#60A5FA; }"
-    "QPushButton:pressed { background:#1E40AF; }");
+    "QPushButton { color:#FFFFFF; background:#1769AA; border:1px solid #3387C6;"
+    " border-radius:6px; padding:4px 9px; font-size:11px; font-weight:700; }"
+    "QPushButton:hover { background:#217DBD; border-color:#68B4E8; }"
+    "QPushButton:pressed { background:#10527F; }");
 
 const QString kButtonRecordActive = QStringLiteral(
-    "QPushButton { color:#FFFFFF; background:#DC2626; border:1px solid #EF4444;"
-    " border-radius:5px; padding:3px 7px; font-size:11px; font-weight:750; }"
-    "QPushButton:hover { background:#B91C1C; border-color:#F87171; }"
-    "QPushButton:pressed { background:#991B1B; }");
+    "QPushButton { color:#FFFFFF; background:#B8323C; border:1px solid #DE5660;"
+    " border-radius:6px; padding:4px 9px; font-size:11px; font-weight:700; }"
+    "QPushButton:hover { background:#CF3F49; border-color:#F28B91; }"
+    "QPushButton:pressed { background:#922630; }");
 
 const QString kButtonCamActive = QStringLiteral(
-    "QPushButton { color:#FFFFFF; background:#7C3AED; border:1px solid #8B5CF6;"
-    " border-radius:5px; padding:3px 7px; font-size:11px; font-weight:750; }"
-    "QPushButton:hover { background:#6D28D9; border-color:#A78BFA; }"
-    "QPushButton:pressed { background:#5B21B6; }");
+    "QPushButton { color:#FFFFFF; background:#6941A5; border:1px solid #8B69C4;"
+    " border-radius:6px; padding:4px 9px; font-size:11px; font-weight:700; }"
+    "QPushButton:hover { background:#7D55B8; border-color:#B49ADB; }"
+    "QPushButton:pressed { background:#543584; }");
 
 const QString kStatusLabelStyle = QStringLiteral(
-    "QLabel { color:#C8D0DA; background:transparent; border:0px;"
-    " padding:0px 4px; font-size:11px; font-weight:500; }");
+    "QLabel { color:#D1D8E0; background:transparent; border:0px;"
+    " padding:0px 5px; font-size:11px; font-weight:500; }");
 
 QPointer<QMainWindow> g_mainWindow;
 QPointer<QWidget> g_bar;
@@ -66,6 +68,7 @@ os_cpu_usage_info_t *g_cpuUsage = nullptr;
 
 QPushButton *g_streamButton = nullptr;
 QPushButton *g_recordButton = nullptr;
+QPushButton *g_recordPauseButton = nullptr;
 QPushButton *g_virtualCamButton = nullptr;
 
 QLabel *g_streamTime = nullptr;
@@ -76,16 +79,18 @@ QLabel *g_fpsLabel = nullptr;
 
 QElapsedTimer g_streamClock;
 QElapsedTimer g_recordClock;
+qint64 g_recordElapsedMs = 0;
 bool g_wasStreaming = false;
 bool g_wasRecording = false;
+bool g_wasRecordingPaused = false;
 bool g_controlsDockWasVisible = false;
 
-QString formatElapsed(const QElapsedTimer &timer, bool active)
+QString formatElapsed(qint64 elapsedMs, bool active)
 {
-    if (!active || !timer.isValid())
+    if (!active || elapsedMs < 0)
         return QStringLiteral("00:00:00");
 
-    const qint64 seconds = std::max<qint64>(0, timer.elapsed() / 1000);
+    const qint64 seconds = elapsedMs / 1000;
     const qint64 hours = seconds / 3600;
     const qint64 minutes = (seconds % 3600) / 60;
     const qint64 remainingSeconds = seconds % 60;
@@ -94,6 +99,11 @@ QString formatElapsed(const QElapsedTimer &timer, bool active)
         .arg(hours, 2, 10, QLatin1Char('0'))
         .arg(minutes, 2, 10, QLatin1Char('0'))
         .arg(remainingSeconds, 2, 10, QLatin1Char('0'));
+}
+
+qint64 elapsedMs(const QElapsedTimer &clock, bool active)
+{
+    return active && clock.isValid() ? std::max<qint64>(0, clock.elapsed()) : 0;
 }
 
 QPushButton *makeButton(const QString &text, const QString &tooltip,
@@ -141,6 +151,7 @@ void updateUi()
 
     const bool streaming = obs_frontend_streaming_active();
     const bool recording = obs_frontend_recording_active();
+    const bool recordingPaused = recording && obs_frontend_recording_paused();
     const bool virtualCamActive = obs_frontend_virtualcam_active();
 
     if (streaming && !g_wasStreaming)
@@ -148,13 +159,24 @@ void updateUi()
     if (!streaming)
         g_streamClock.invalidate();
 
-    if (recording && !g_wasRecording)
+    if (recording && !g_wasRecording) {
+        g_recordElapsedMs = 0;
         g_recordClock.start();
-    if (!recording)
+    }
+    if (recording && recordingPaused && !g_wasRecordingPaused) {
+        g_recordElapsedMs += elapsedMs(g_recordClock, true);
         g_recordClock.invalidate();
+    } else if (recording && !recordingPaused && g_wasRecordingPaused) {
+        g_recordClock.start();
+    }
+    if (!recording) {
+        g_recordElapsedMs = 0;
+        g_recordClock.invalidate();
+    }
 
     g_wasStreaming = streaming;
     g_wasRecording = recording;
+    g_wasRecordingPaused = recordingPaused;
 
     // Stream and Record controls now occupy the former LIVE/REC badge positions.
     // Their button captions and colors show the current state; timers stay adjacent.
@@ -163,20 +185,35 @@ void updateUi()
     g_streamButton->setToolTip(streaming ? QStringLiteral("Stop streaming")
                                          : QStringLiteral("Start streaming"));
     g_streamButton->setStyleSheet(streaming ? kButtonStreamActive : kButtonIdle);
-    g_streamTime->setText(formatElapsed(g_streamClock, streaming));
+    g_streamTime->setText(formatElapsed(elapsedMs(g_streamClock, streaming), streaming));
 
     g_recordButton->setText(recording ? QStringLiteral("■ REC")
                                       : QStringLiteral("● Record"));
     g_recordButton->setToolTip(recording ? QStringLiteral("Stop recording")
                                          : QStringLiteral("Start recording"));
     g_recordButton->setStyleSheet(recording ? kButtonRecordActive : kButtonIdle);
-    g_recordTime->setText(formatElapsed(g_recordClock, recording));
+    g_recordPauseButton->setVisible(recording);
+    g_recordPauseButton->setText(recordingPaused ? QStringLiteral("▶ Resume")
+                                                 : QStringLiteral("Ⅱ Pause"));
+    g_recordPauseButton->setToolTip(recordingPaused ? QStringLiteral("Resume recording")
+                                                    : QStringLiteral("Pause recording"));
+    g_recordPauseButton->setStyleSheet(recordingPaused ? kButtonCamActive : kButtonIdle);
+    const qint64 recordElapsed = g_recordElapsedMs +
+        (recording && !recordingPaused ? elapsedMs(g_recordClock, true) : 0);
+    g_recordTime->setText(formatElapsed(recordElapsed, recording));
+    g_recordTime->setStyleSheet(recordingPaused
+        ? QStringLiteral("QLabel { color:#C3A6F0; background:transparent; border:0px; padding:0px 5px; font-size:11px; font-weight:600; }")
+        : kStatusLabelStyle);
 
     g_virtualCamButton->setText(virtualCamActive ? QStringLiteral("● Cam ON")
                                                  : QStringLiteral("◉ Virtual Cam"));
     g_virtualCamButton->setToolTip(virtualCamActive ? QStringLiteral("Stop virtual camera")
                                                     : QStringLiteral("Start virtual camera"));
     g_virtualCamButton->setStyleSheet(virtualCamActive ? kButtonCamActive : kButtonIdle);
+
+    g_streamTime->setToolTip(streaming ? QStringLiteral("Streaming duration") : QStringLiteral("Stream is stopped"));
+    g_recordTime->setToolTip(recordingPaused ? QStringLiteral("Recording is paused")
+        : recording ? QStringLiteral("Recording duration") : QStringLiteral("Recording is stopped"));
 
     // Query OBS' lightweight CPU sampler once per second, matching its native
     // status bar. No polling thread or per-frame callback is created by the plugin.
@@ -199,6 +236,8 @@ void updateUi()
         .arg(currentFps, 0, 'f', 0)
         .arg(targetFps, 0, 'f', 0));
     g_fpsLabel->setStyleSheet(kStatusLabelStyle);
+    g_fpsLabel->setToolTip(QStringLiteral("Current FPS / configured target FPS"));
+    g_cpuLabel->setToolTip(QStringLiteral("OBS CPU usage"));
 
     // Dedicated dropped-frame field: count and percentage of total output
     // frames. It stays in the requested position and shows -- when not streaming.
@@ -228,13 +267,16 @@ void updateUi()
                     "QLabel { color:#86EFAC; background:transparent; border:0px;"
                     " padding:0px 4px; font-size:11px; font-weight:750; }"));
             }
+            g_droppedLabel->setToolTip(QStringLiteral("Dropped stream frames / total frames"));
         } else {
             g_droppedLabel->setText(QStringLiteral("DROP: --"));
             g_droppedLabel->setStyleSheet(kStatusLabelStyle);
+            g_droppedLabel->setToolTip(QStringLiteral("Stream output is unavailable"));
         }
     } else {
         g_droppedLabel->setText(QStringLiteral("DROP: --"));
         g_droppedLabel->setStyleSheet(kStatusLabelStyle);
+        g_droppedLabel->setToolTip(QStringLiteral("Dropped frames are available while streaming"));
     }
 
     // Every control and status field uses its content size. Recalculate the
@@ -268,8 +310,8 @@ void createTopBar()
     bar->setStyleSheet(QStringLiteral("QWidget#gasbynObsTopBar { background:transparent; }"));
 
     auto *layout = new QHBoxLayout(bar);
-    layout->setContentsMargins(5, 0, 5, 0);
-    layout->setSpacing(6);
+    layout->setContentsMargins(7, 0, 7, 0);
+    layout->setSpacing(7);
 
     // Keep Virtual Cam as the separate auxiliary control.
     g_virtualCamButton = makeButton(QStringLiteral("◉ Virtual Cam"),
@@ -283,12 +325,15 @@ void createTopBar()
     g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
     g_recordButton = makeButton(QStringLiteral("● Record"),
         QStringLiteral("Start or stop recording"), bar);
+    g_recordPauseButton = makeButton(QStringLiteral("Ⅱ Pause"),
+        QStringLiteral("Pause recording"), bar);
     g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTime);
     addSeparator(layout, bar);
     layout->addWidget(g_recordButton);
+    layout->addWidget(g_recordPauseButton);
     layout->addWidget(g_recordTime);
     addSeparator(layout, bar);
 
@@ -314,6 +359,12 @@ void createTopBar()
             obs_frontend_recording_stop();
         else
             obs_frontend_recording_start();
+        updateUi();
+    });
+
+    QObject::connect(g_recordPauseButton, &QPushButton::clicked, bar, [] {
+        if (obs_frontend_recording_active())
+            obs_frontend_recording_pause(!obs_frontend_recording_paused());
         updateUi();
     });
 
@@ -407,6 +458,7 @@ void obs_module_unload(void)
     g_controlsDock = nullptr;
     g_streamButton = nullptr;
     g_recordButton = nullptr;
+    g_recordPauseButton = nullptr;
     g_virtualCamButton = nullptr;
     g_streamTime = nullptr;
     g_recordTime = nullptr;
