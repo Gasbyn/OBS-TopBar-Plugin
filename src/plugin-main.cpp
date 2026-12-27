@@ -200,12 +200,14 @@ void updateUi()
     g_recordButton->setToolTip(recording ? QStringLiteral("Stop recording")
                                          : QStringLiteral("Start recording"));
     g_recordButton->setStyleSheet(recording ? kButtonRecordActive : kButtonIdle);
-    g_recordPauseButton->setVisible(recording);
+    // Keep this slot reserved while idle so recording start/stop cannot move
+    // the rest of the right-anchored toolbar.
+    g_recordPauseButton->setEnabled(recording);
     g_recordPauseButton->setText(recordingPaused ? QStringLiteral("Resume")
                                                  : QStringLiteral("Pause"));
     setModuleIcon(g_recordPauseButton, recordingPaused ? "icons/resume.svg" : "icons/pause.svg");
     g_recordPauseButton->setToolTip(recordingPaused ? QStringLiteral("Resume recording")
-                                                    : QStringLiteral("Pause recording"));
+        : recording ? QStringLiteral("Pause recording") : QStringLiteral("Start recording to enable pause"));
     g_recordPauseButton->setStyleSheet(recordingPaused ? kButtonCamActive : kButtonIdle);
     const qint64 recordElapsed = g_recordElapsedMs +
         (recording && !recordingPaused ? elapsedMs(g_recordClock, true) : 0);
@@ -370,6 +372,7 @@ void createTopBar()
     // Keep Virtual Cam as the separate auxiliary control.
     g_virtualCamButton = makeButton(QStringLiteral("Virtual Cam"),
         QStringLiteral("Start or stop the OBS virtual camera"), bar);
+    g_virtualCamButton->setFixedWidth(112);
     layout->addWidget(g_virtualCamButton);
     g_streamSeparator = new QFrame(bar);
     g_streamSeparator->setFrameShape(QFrame::VLine);
@@ -380,15 +383,20 @@ void createTopBar()
     // Stream and Record buttons take the old LIVE and REC status badge positions.
     g_streamButton = makeButton(QStringLiteral("Stream"),
         QStringLiteral("Start or stop streaming"), bar);
+    g_streamButton->setFixedWidth(82);
     setModuleIcon(g_streamButton, "icons/stream.svg");
     g_streamTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
+    g_streamTime->setFixedWidth(58);
     g_recordButton = makeButton(QStringLiteral("Record"),
         QStringLiteral("Start or stop recording"), bar);
+    g_recordButton->setFixedWidth(84);
     setModuleIcon(g_recordButton, "icons/record.svg");
     g_recordPauseButton = makeButton(QStringLiteral("Pause"),
         QStringLiteral("Pause recording"), bar);
+    g_recordPauseButton->setFixedWidth(84);
     setModuleIcon(g_recordPauseButton, "icons/pause.svg");
     g_recordTime = makeStatusLabel(QStringLiteral("00:00:00"), bar);
+    g_recordTime->setFixedWidth(58);
 
     layout->addWidget(g_streamButton);
     layout->addWidget(g_streamTime);
@@ -409,6 +417,9 @@ void createTopBar()
     g_droppedLabel = makeStatusLabel(QStringLiteral("DROP: --"), bar);
     g_cpuLabel = makeStatusLabel(QStringLiteral("CPU: --"), bar);
     g_fpsLabel = makeStatusLabel(QStringLiteral("60 / 60 FPS"), bar, Qt::AlignRight);
+    g_droppedLabel->setFixedWidth(100);
+    g_cpuLabel->setFixedWidth(68);
+    g_fpsLabel->setFixedWidth(86);
     layout->addWidget(g_droppedLabel);
     g_cpuSeparator = new QFrame(bar);
     g_cpuSeparator->setFrameShape(QFrame::VLine);
